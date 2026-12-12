@@ -1,0 +1,261 @@
+/**
+ * The CNB `ForgeProvider`: identity and readiness now, with every other member present so the package
+ * type-checks and the registry can dispatch.
+ *
+ * This ticket deliberately ships the complete transport (`src/api/`) and the provider's identity and
+ * readiness halves. Later tickets add their own member objects at the `WIRING` marker below; they do not
+ * touch the transport. A member this ticket cannot implement honestly returns a failure that names the
+ * ticket that will, and never fabricates data.
+ */
+
+import type {
+  ChangeRequestKey,
+  ChangeRequestRef,
+  ChangeRequestSnapshot,
+  ForgeActionFailure,
+  ForgeFailure,
+  ForgeProvider,
+  ForgeRepository,
+} from '@deepseek-ai/dsh-experimental-forge'
+import { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
+
+import type { CnbApi } from './api/port.js'
+import { createHttpCnbApi } from './api/http.js'
+import type { CredentialsServiceLike } from './credentials.js'
+import { resolveCnbToken } from './credentials.js'
+import {
+  branchName,
+  changeRequestFromUrl,
+  changeRequestUrl,
+  fileUrl,
+  repositoryFromRemote,
+  repositorySlug,
+} from './identity.js'
+import { probeReadiness } from './readiness.js'
+
+/** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
+export interface ProviderDeps {
+  /** Hosts this provider serves, from configuration. */
+  readonly hosts: readonly string[]
+  /** Environment-variable name shared with the GUI credential store. */
+  readonly tokenEnv: string
+  /** CNB OpenAPI base URL. */
+  readonly apiEndpoint: string
+  /** Deadline for one transport request. */
+  readonly fetchTimeoutMs: number
+  /** Poll batching the registry may use once `fetch` exists; declared now so it is validated on registration. */
+  readonly snapshotBatchSize?: number
+  /** The same bound for briefs. */
+  readonly briefBatchSize?: number
+  /** Environment for token resolution; defaults to `process.env`. */
+  readonly env?: Readonly<Record<string, string | undefined>>
+  /** Home directory for `~/.cnb/token`; defaults to the OS home. */
+  readonly homeDir?: string
+  /** The optional DSH credentials service (`ctx.credentials`). */
+  readonly credentials?: CredentialsServiceLike
+  /** Override token resolution (tests); defaults to `resolveCnbToken` with the options above. */
+  readonly resolveToken?: (host: string) => Promise<string | undefined>
+  /** Override transport construction (tests); defaults to the REST client. */
+  readonly createApi?: (token: string) => CnbApi
+}
+
+/** Login the last successful readiness probe learned, exposed for later tickets and for tests. */
+const VIEWERS = new WeakMap<ForgeProvider, string | null>()
+
+/**
+ * The viewer login the provider last learned from `GET /user`, or null before a successful probe.
+ *
+ * `ForgeReadiness` has nowhere to carry the login, but `fetch` needs it to decide `reviewEvents`, so the
+ * provider keeps it here. Later tickets read it instead of issuing a second `/user` request.
+ */
+export function viewerLoginOf(provider: ForgeProvider): string | null {
+  return VIEWERS.get(provider) ?? null
+}
+
+/** A required read this ticket does not implement yet, naming the ticket that will. */
+function notYet(what: string, ticket: string): ForgeFailure {
+  return {
+    code: 'unavailable',
+    message: `forge-cnb: ${what} is not implemented yet; ${ticket}`,
+  }
+}
+
+/** A required action this ticket does not implement yet. `ForgeActionFailure` has no `unsupported`. */
+function notYetAction(what: string, ticket: string): ForgeActionFailure {
+  return {
+    code: 'failed',
+    message: `forge-cnb: ${what} is not implemented yet; ${ticket}`,
+  }
+}
+
+/** A one-line message for a thrown value. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Assemble the provider.
+ *
+ * @param deps live configuration and injectable seams.
+ * @returns a `ForgeProvider` whose identity and readiness members work and whose other members are honest stubs.
+ */
+export function createProvider(deps: ProviderDeps): ForgeProvider {
+  const served = new Set(deps.hosts.map((host) => host.trim().toLowerCase()).filter((host) => host.length > 0))
+  const hosts = Object.freeze([...served])
+
+  const resolveTokenFor = deps.resolveToken ?? (async (host: string) => {
+    const resolved = await resolveCnbToken({
+      tokenEnv: deps.tokenEnv,
+      hosts,
+      host,
+      ...(deps.homeDir === undefined ? {} : { homeDir: deps.homeDir }),
+      ...(deps.env === undefined ? {} : { env: deps.env }),
+      ...(deps.credentials === undefined ? {} : { credentials: deps.credentials }),
+    })
+    return resolved?.token
+  })
+
+  const apiFor = deps.createApi ?? ((token: string) => createHttpCnbApi({
+    endpoint: deps.apiEndpoint,
+    token,
+    fetchTimeoutMs: deps.fetchTimeoutMs,
+  }))
+
+  const provider: ForgeProvider = {
+    forge: 'cnb',
+    hosts,
+    label: 'CNB',
+    changeRequestNoun: 'merge-request',
+    ...(deps.snapshotBatchSize === undefined ? {} : { snapshotBatchSize: deps.snapshotBatchSize }),
+    ...(deps.briefBatchSize === undefined ? {} : { briefBatchSize: deps.briefBatchSize }),
+
+    // ----- identity ------------------------------------------------------
+    repositoryFromRemote(url: string): ForgeRepository | undefined {
+      return repositoryFromRemote(url, hosts)
+    },
+
+    changeRequestFromUrl(url: string): ChangeRequestRef | undefined {
+      return changeRequestFromUrl(url, hosts)
+    },
+
+    changeRequestUrl(ref: ChangeRequestRef): string {
+      return changeRequestUrl(ref)
+    },
+
+    // ----- readiness -----------------------------------------------------
+    async readiness(host: string, signal: AbortSignal) {
+      const normalized = host.trim().toLowerCase()
+      if (!served.has(normalized)) {
+        return {
+          state: 'unavailable' as const,
+          message: `forge-cnb does not serve ${host}; add it to the provider's hosts setting`,
+          signIn: null,
+        }
+      }
+      try {
+        const result = await probeReadiness({
+          host: normalized,
+          signal,
+          tokenEnv: deps.tokenEnv,
+          resolveToken: () => resolveTokenFor(normalized),
+          createApi: apiFor,
+        })
+        VIEWERS.set(provider, result.viewer)
+        return result.readiness
+      } catch (error) {
+        // Readiness must always answer; `probeReadiness` already catches, this is the last guard.
+        VIEWERS.set(provider, null)
+        return { state: 'unavailable' as const, message: messageOf(error), signIn: null }
+      }
+    },
+
+    // ----- file URL (pure identity, no host read) ------------------------
+    fileUrl(ref: ChangeRequestRef, commit: string, path: string): string {
+      return fileUrl(ref.repository, commit, path)
+    },
+
+    // ----- honest stubs until their tickets land -------------------------
+    async fetch(
+      refs: readonly ChangeRequestRef[],
+      _signal: AbortSignal,
+    ): Promise<ReadonlyMap<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>> {
+      const results = new Map<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>()
+      for (const ref of refs) {
+        results.set(changeRequestKey(ref), notYet('fetch (merge request snapshot)', 'ticket 02 provides it'))
+      }
+      return results
+    },
+
+    async findByHead(
+      repository: ForgeRepository,
+      branch: string,
+      signal: AbortSignal,
+    ): Promise<readonly ChangeRequestRef[]> {
+      // The contract gives this member no failure result and forbids fabricating one, so a real lookup is
+      // the only honest form. Ticket 08 owns its viewer-list budget and fork/default-branch edge cases.
+      const host = repository.host.trim().toLowerCase()
+      if (!served.has(host)) {
+        throw new Error(`forge-cnb does not serve ${repository.host}; add it to the provider's hosts setting`)
+      }
+      const slug = repositorySlug(repository)
+      const token = await resolveTokenFor(host)
+      if (token === undefined || token.trim().length === 0) {
+        throw new Error(`forge-cnb: no token is configured for ${host}; cannot look up ${slug}`)
+      }
+      const api = apiFor(token)
+      const defaultBranch = await api.gitHead(slug, signal)
+      if (defaultBranch.name === branch) return []
+      const page = await api.listPulls(slug, { state: 'open' }, signal)
+      const matches: ChangeRequestRef[] = []
+      for (const pull of page.items) {
+        if (branchName(pull.head.ref) !== branch) continue
+        // "excluding forks": only a head in this repository can make this branch's merge request.
+        if (pull.head.repo?.path !== undefined && pull.head.repo.path !== slug) continue
+        const number = Number(pull.number)
+        if (!Number.isSafeInteger(number) || number <= 0) continue
+        matches.push({ repository, number })
+      }
+      return matches
+    },
+
+    async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
+      return {
+        code: 'failed',
+        message: 'CNB has no writable draft flag (is_wip is read-only); ticket 07 keeps "ready" unavailable',
+      }
+    },
+
+    async merge(_ref: ChangeRequestRef, _request, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
+      return notYetAction('merge', 'ticket 07 (merge and state change) provides it')
+    },
+
+    async diff(_ref: ChangeRequestRef, _headSha: string, _signal: AbortSignal): Promise<string | ForgeFailure> {
+      return notYet('diff (unified patch)', 'ticket 03 provides it')
+    },
+
+    async fileText(
+      _ref: ChangeRequestRef,
+      _commit: string,
+      _path: string,
+      _signal: AbortSignal,
+    ): Promise<string | ForgeFailure> {
+      return notYet('fileText', 'ticket 03 (unified diff, files, and commits) provides it')
+    },
+
+    // ---------------------------------------------------------------------
+    // WIRING — later tickets spread their own member objects here. They must
+    // not edit src/api/: the transport is complete.
+    //
+    //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
+    //   ticket 03  diff, commits, compare, mergeBase, fileText
+    //   ticket 04  readReview
+    //   ticket 05  addComment, submitReview
+    //   ticket 06  writeReview
+    //   ticket 07  merge, changeState (and keeps markReady unavailable)
+    //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
+    //   ticket 11  readDescription, readActivity, reviewerCandidates
+    // ---------------------------------------------------------------------
+  }
+
+  return provider
+}

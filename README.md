@@ -8,8 +8,8 @@ CNB（cnb.cool）的 DeepSeek Harness forge provider。它把 cnb 的 REST OpenA
 
 ## 状态
 
-骨架阶段：包结构、TypeScript 配置与 bundle patch 已就位，隔离验证夹具已可用（`npm run verify:home`），
-provider 实现从 P1（读路径）开始。
+P1 基础已就位：`ForgeProvider` 身份（远端/合并请求 URL）与 readiness 已实现，完整的 CNB OpenAPI 传输层
+（`src/api/`）一次交付；快照、diff、评审、写路径与 GUI 由后续票据补齐。
 
 ## 验证夹具：`npm run verify:home`
 
@@ -26,8 +26,7 @@ provider 实现从 P1（读路径）开始。
    `~/.dsh/profiles` 与开跑前的快照逐字节一致。
 
 ```bash
-npm run verify:home                      # ticket 00：cnb provider 尚未注册，cnb=absent 也算通过
-PROBE_REQUIRE_CNB=1 npm run verify:home  # ticket 01+：要求 cnb provider 及其契约输出，缺失即失败
+npm run verify:home   # 要求 cnb provider 及其契约输出，缺失即失败
 ```
 
 失败时退出非 0，并在 stderr 打印失败阶段（`create-profile` / `install` / `compose-check` / `boot` / `assert`）
