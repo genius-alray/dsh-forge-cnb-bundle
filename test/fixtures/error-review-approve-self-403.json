@@ -1,0 +1,4 @@
+{
+  "errcode": 2003024,
+  "errmsg": "forbidden to approve pull request created by your own NPC"
+}

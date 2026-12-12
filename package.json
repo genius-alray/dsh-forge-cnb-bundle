@@ -35,7 +35,13 @@
     "typecheck:client": "tsc -p tsconfig.client.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs"
+    "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs",
+    "verify:snapshot": "npm run build --silent && node scripts/verify-snapshot.mjs",
+    "verify:activity": "npm run build --silent && node scripts/verify-activity.mjs",
+    "verify:diff": "npm run build --silent && node scripts/verify-diff.mjs",
+    "verify:review": "npm run build --silent && node scripts/verify-review.mjs",
+    "verify:write": "npm run build --silent && node scripts/verify-write.mjs",
+    "verify:actions": "npm run build --silent && node scripts/verify-actions.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",

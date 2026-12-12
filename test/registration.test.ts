@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import ForgeService, {
-  changeRequestKey,
   type ChangeRequestRef,
   type ForgeProvider,
 } from '@deepseek-ai/dsh-experimental-forge'
@@ -49,45 +48,53 @@ describe('provider metadata', () => {
     expect(provider.snapshotBatchSize).toBe(4)
     expect(provider.briefBatchSize).toBe(8)
   })
+
+  it('declares the default batch sizes and the ticket 02 reads even when a caller omits the sizes', () => {
+    const provider = createProvider({
+      hosts: ['cnb.cool'],
+      tokenEnv: 'CNB_TOKEN',
+      apiEndpoint: 'https://api.cnb.cool',
+      fetchTimeoutMs: 1_000,
+      resolveToken: async () => 'token',
+      createApi: () => new FakeCnbApi(),
+    })
+
+    // An omitted size is not the same as "no batching": the registry would put the whole due set in one call.
+    expect(provider.snapshotBatchSize).toBe(4)
+    expect(provider.briefBatchSize).toBe(8)
+    expect(provider.fetchBriefs).toBeTypeOf('function')
+    expect(provider.fetchChecks).toBeTypeOf('function')
+  })
 })
 
 describe('honest stubs', () => {
-  it('returns one unavailable failure per requested key from fetch, naming ticket 02', async () => {
-    const provider = providerOn()
-    const results = await provider.fetch([ref], signal())
-
-    expect(results.size).toBe(1)
-    const failure = results.get(changeRequestKey(ref))
-    expect(failure).toMatchObject({ code: 'unavailable' })
-    expect((failure as { message: string }).message).toContain('ticket 02')
-  })
-
-  it('returns failed (not unsupported) from markReady, naming ticket 07', async () => {
+  it('returns failed (not unsupported) from markReady, because is_wip is read-only', async () => {
     const provider = providerOn()
     const failure = await provider.markReady(ref, signal())
 
     expect(failure).toMatchObject({ code: 'failed' })
-    expect(failure?.message).toContain('ticket 07')
     expect(failure?.message).toContain('is_wip')
+    expect(failure?.message).toContain('read-only')
   })
 
-  it('returns failed from merge, naming ticket 07', async () => {
+  it('wires the ticket 07 actions instead of leaving stubs', () => {
     const provider = providerOn()
-    const failure = await provider.merge(ref, { method: 'squash', headSha: 'a'.repeat(40) }, signal())
 
-    expect(failure).toMatchObject({ code: 'failed' })
-    expect(failure?.message).toContain('ticket 07')
+    expect(provider.merge).toBeTypeOf('function')
+    expect(provider.changeState).toBeTypeOf('function')
+    expect(provider.requestReviews).toBeTypeOf('function')
   })
 
-  it('returns unavailable from diff and fileText, naming ticket 03', async () => {
+  it('declares the whole diff, file, and commit read set ticket 03 built', () => {
     const provider = providerOn()
-    const diff = await provider.diff(ref, 'a'.repeat(40), signal())
-    const text = await provider.fileText(ref, 'a'.repeat(40), 'README.md', signal())
 
-    expect(diff).toMatchObject({ code: 'unavailable' })
-    expect((diff as { message: string }).message).toContain('ticket 03')
-    expect(text).toMatchObject({ code: 'unavailable' })
-    expect((text as { message: string }).message).toContain('ticket 03')
+    expect(typeof provider.diff).toBe('function')
+    expect(typeof provider.fileText).toBe('function')
+    expect(typeof provider.fileUrl).toBe('function')
+    // The registry's contract gates the commit list and the comparison together: both or neither.
+    expect(typeof provider.commits).toBe('function')
+    expect(typeof provider.compare).toBe('function')
+    expect(typeof provider.mergeBase).toBe('function')
   })
 })
 

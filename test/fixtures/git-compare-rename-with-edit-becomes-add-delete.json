@@ -1,0 +1,200 @@
+{
+  "base_commit": {
+    "sha": "8656c54a3d6dd90fd77303b206054803e15a4a8c",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:51:23+08:00"
+      },
+      "committer": {
+        "name": "cnb",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:51:23+08:00"
+      },
+      "message": "docs: variant A of README heading",
+      "tree": {
+        "sha": "066f89a57ac3fea56c5d796bb362013947ac63cf"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwqsEABYIAF0Fgmsc4NsJEAdOnqi31aijNRQAAAAAABwAEHNhbHRAbm90YXRpb25z\nLm9wZW5wZ3Bqcy5vcmf14ciUu0UnFienPu1wQ6byFiEEC7oxRA3+zWTzByPNB06e\nqLfVqKMAABJTAP9ngEHMTSMdYjpy13TPC3Rpk1iw2Gbawjo6BG7jDx6EogEAzMiB\nCGeJmq2cOA9dAUpLf/ZJsZlX3Iidcd/OItEFRAI=\n=M8Kn\n-----END PGP SIGNATURE-----",
+        "payload": "tree 066f89a57ac3fea56c5d796bb362013947ac63cf\nparent dab181f86189fa91bc21e4fd0852e202719771ca\nauthor alray <scrubbed@example.invalid> 1797054683 +0800\ncommitter cnb <scrubbed@example.invalid> 1797054683 +0800\n\ndocs: variant A of README heading",
+        "verified_at": "2026-12-12T13:53:26+08:00"
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "nickname": "cnb",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "dab181f86189fa91bc21e4fd0852e202719771ca"
+      }
+    ]
+  },
+  "merge_base_commit": {
+    "sha": "dab181f86189fa91bc21e4fd0852e202719771ca",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:49:42+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:50:24+08:00"
+      },
+      "message": "chore: closed-merge probe file\n",
+      "tree": {
+        "sha": "b2fcc3412b88d60c9eed27e428d409333a919ed4"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "",
+        "signature": "",
+        "payload": "",
+        "verified_at": ""
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "4783be920c55055d4db40a06b7f58a2e1df2d7ee"
+      }
+    ]
+  },
+  "head_commit": {
+    "sha": "41ea68a064d3107984684b0944e9438f45408406",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:53:25+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:53:25+08:00"
+      },
+      "message": "docs: rename README->GUIDE with content change\n",
+      "tree": {
+        "sha": "5864c5f5a3a42255127e62d0bdc4dae49f68e0cc"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzhVQAKCRCdOK4wAyAN\n7w1aAQDKnun5tvx9XeS6o/M4rWS2adMO9N31cU43XhScgwoiFwEA0CIUxkwpWExE\nu9vxnYDDvTeLsDftRq9tKwMX7H/hQgA=\n=Luey\n-----END PGP SIGNATURE-----",
+        "payload": "tree 5864c5f5a3a42255127e62d0bdc4dae49f68e0cc\nparent dab181f86189fa91bc21e4fd0852e202719771ca\nauthor alray <scrubbed@example.invalid> 1797054805 +0800\ncommitter alray <scrubbed@example.invalid> 1797054805 +0800\n\ndocs: rename README->GUIDE with content change\n",
+        "verified_at": "2026-12-12T13:53:26+08:00"
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "dab181f86189fa91bc21e4fd0852e202719771ca"
+      }
+    ]
+  },
+  "commits": [
+    {
+      "sha": "41ea68a064d3107984684b0944e9438f45408406",
+      "commit": {
+        "author": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:53:25+08:00"
+        },
+        "committer": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:53:25+08:00"
+        },
+        "message": "docs: rename README->GUIDE with content change\n",
+        "tree": {
+          "sha": "5864c5f5a3a42255127e62d0bdc4dae49f68e0cc"
+        },
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzhVQAKCRCdOK4wAyAN\n7w1aAQDKnun5tvx9XeS6o/M4rWS2adMO9N31cU43XhScgwoiFwEA0CIUxkwpWExE\nu9vxnYDDvTeLsDftRq9tKwMX7H/hQgA=\n=Luey\n-----END PGP SIGNATURE-----",
+          "payload": "tree 5864c5f5a3a42255127e62d0bdc4dae49f68e0cc\nparent dab181f86189fa91bc21e4fd0852e202719771ca\nauthor alray <scrubbed@example.invalid> 1797054805 +0800\ncommitter alray <scrubbed@example.invalid> 1797054805 +0800\n\ndocs: rename README->GUIDE with content change\n",
+          "verified_at": "2026-12-12T13:53:26+08:00"
+        }
+      },
+      "author": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "committer": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "parents": [
+        {
+          "sha": "dab181f86189fa91bc21e4fd0852e202719771ca"
+        }
+      ]
+    }
+  ],
+  "total_commits": 1,
+  "files": [
+    {
+      "path": "docs/GUIDE.md",
+      "name": "GUIDE.md",
+      "mode": "100644",
+      "status": "add",
+      "additions": 5,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,5 @@\n+# dsh-lab\n+\n+Sandbox repo for the DSH cnb forge provider.\n+conflict probe line\n+extra line after rename\n"
+    },
+    {
+      "path": "docs/README.md",
+      "name": "README.md",
+      "mode": "0",
+      "status": "delete",
+      "additions": 0,
+      "deletions": 4,
+      "patch": "@@ -1,4 +0,0 @@\n-# dsh-lab\n-\n-Sandbox repo for the DSH cnb forge provider.\n-conflict probe line\n"
+    }
+  ]
+}

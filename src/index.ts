@@ -45,7 +45,11 @@ export interface Config {
   apiEndpoint?: string
   /** Name of the environment variable that carries the access token. */
   tokenEnv?: string
-  /** Deadline in milliseconds for one OpenAPI request. */
+  /**
+   * Deadline in milliseconds for one OpenAPI request. The forge registry adds its own 30 000 ms deadline
+   * around each provider call, so this inner bound must stay strictly below it or the registry would cancel
+   * the call first and mask the real transport error (research §8.11).
+   */
   fetchTimeoutMs?: number
   /** Most merge requests one batch read asks for; CNB silently omits the numbers it does not find. */
   snapshotBatchSize?: number
@@ -64,7 +68,7 @@ export const Config = z.object({
   watchRepos: z.array(z.string().pattern(REPOSITORY_SLUG)).default([]).volatile(),
   apiEndpoint: z.string().default('https://api.cnb.cool'),
   tokenEnv: z.string().default('CNB_TOKEN'),
-  fetchTimeoutMs: z.number().default(30_000),
+  fetchTimeoutMs: z.number().default(20_000),
   snapshotBatchSize: z.number().default(4),
   briefBatchSize: z.number().default(8),
   maxReviewThreads: z.number().default(500),
@@ -159,6 +163,8 @@ export function apply(ctx: Context, config: Config): void {
       fetchTimeoutMs: resolved.fetchTimeoutMs,
       snapshotBatchSize: resolved.snapshotBatchSize,
       briefBatchSize: resolved.briefBatchSize,
+      maxReviewThreads: resolved.maxReviewThreads,
+      maxFiles: resolved.maxFiles,
       credentials,
       resolveToken: resolveTokenFor,
       createApi: apiFor,
