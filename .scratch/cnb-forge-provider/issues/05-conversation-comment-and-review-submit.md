@@ -176,7 +176,9 @@ verify:write OK
 
 ### 合并
 
-`git merge feat/cnb-forge-provider --no-edit`：见本票尾部"合并记录"。
+`git merge feat/cnb-forge-provider --no-edit` → `已经是最新的。`（该分支仍停在 `6adbf51`，是本分支的祖先），
+没有冲突需要按 union 解决，也没有产生合并提交。合并后重跑 `typecheck` / `test` / `build` / `verify:home`，
+全部通过（158 tests）。
 
 ### 给 06 / 07 的风险
 
