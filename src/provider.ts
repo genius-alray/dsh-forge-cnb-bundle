@@ -30,6 +30,7 @@ import {
 } from './identity.js'
 import { probeReadiness } from './readiness.js'
 import { createSnapshotReader } from './snapshot.js'
+import { createWriteReader } from './write.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -131,6 +132,13 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     maxReviewThreads: deps.maxReviewThreads ?? 500,
   })
 
+  // Writes share the same token path and transport as reads. `write.ts` owns the head guard and the write-failure
+  // vocabulary; tickets 06/07 reuse `guardHead` from `actions.ts` rather than copying it.
+  const writes = createWriteReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+  })
+
   const provider: ForgeProvider = {
     forge: 'cnb',
     hosts,
@@ -192,6 +200,11 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     fetchBriefs: snapshots.fetchBriefs,
 
     fetchChecks: snapshots.fetchChecks,
+
+    // ----- writes (ticket 05) --------------------------------------------
+    addComment: writes.addComment,
+
+    submitReview: writes.submitReview,
 
     // ----- honest stubs until their tickets land -------------------------
 
@@ -258,7 +271,6 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
     //   ticket 03  diff, commits, compare, mergeBase, fileText
     //   ticket 04  readReview
-    //   ticket 05  addComment, submitReview
     //   ticket 06  writeReview
     //   ticket 07  merge, changeState (and keeps markReady unavailable)
     //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
