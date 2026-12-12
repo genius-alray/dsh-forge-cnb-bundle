@@ -29,6 +29,7 @@ import {
   repositorySlug,
 } from './identity.js'
 import { probeReadiness } from './readiness.js'
+import { createReviewReader } from './review.js'
 import { createSnapshotReader } from './snapshot.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
@@ -131,6 +132,14 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     maxReviewThreads: deps.maxReviewThreads ?? 500,
   })
 
+  // The review reader verifies the head before it synthesizes a thread, and spends the same
+  // `maxReviewThreads` comment budget ticket 02 uses to count threads.
+  const reviews = createReviewReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+    maxReviewThreads: deps.maxReviewThreads ?? 500,
+  })
+
   const provider: ForgeProvider = {
     forge: 'cnb',
     hosts,
@@ -192,6 +201,9 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     fetchBriefs: snapshots.fetchBriefs,
 
     fetchChecks: snapshots.fetchChecks,
+
+    // ----- review threads (ticket 04) ------------------------------------
+    readReview: reviews.readReview,
 
     // ----- honest stubs until their tickets land -------------------------
 
