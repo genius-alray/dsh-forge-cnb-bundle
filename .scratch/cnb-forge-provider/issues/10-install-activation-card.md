@@ -67,7 +67,7 @@ only `setBundleEnabled(..., true)` / `enableInstalledNow()` sets (research
 §2.3). We deliberately did not invent a persisted first-run flag; the panel's
 own "not configured" state remains the durable explanation.
 
-### Commands and gates
+### Commands and gates (ticket branch, before the merge)
 
 ```bash
 npm run typecheck   # host + client tsc, clean
@@ -165,5 +165,8 @@ with Playwright. Full narrative:
 
 ### Conflicts
 
-None at implementation time. Commit and the `feat/cnb-forge-provider` merge
-are reported below.
+None at implementation time. The ticket committed as `e8de1b5`;
+`git merge feat/cnb-forge-provider --no-edit` (then at `72993ea`, ticket 06
+included) merged cleanly as `b930ded`. Gates re-run on the merged tree:
+`typecheck` (host + client) clean, `test` 20 files / 349 tests,
+`build` and `verify:home` green.
