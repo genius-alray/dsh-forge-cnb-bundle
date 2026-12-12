@@ -5,6 +5,41 @@ CNB（cnb.cool）的 DeepSeek Harness forge provider。它把 cnb 的 REST OpenA
 
 - 真实机器验收脚本：见下文「验证脚本」
 
+## 安装
+
+需要 DSH ≥ `0.3.0-alpha.1`（`engines.dsh: ^0.3.0-alpha.1`），并且本机能访问 github.com 与 npm registry：
+仓库里不带 `lib/`，包是在安装时现场构建的。
+
+### 在插件页里粘贴 GitHub 地址（推荐，不用命令行）
+
+DSH 的插件页可以直接用 GitHub 地址装插件，不要求这个包先发到 npm：
+
+1. 打开 **插件 → 添加插件**（对话框写明「支持 npm 包、Git 仓库和本地目录」）；
+2. 在「包名或地址」里填 `https://github.com/genius-alray/dsh-forge-cnb-bundle`，点「安装」；
+3. 第一次安装会停在「需要允许安装脚本」这一步：本包的 `prepare` 要在本机编译 `lib/`，而 pnpm 默认不跑这类
+   脚本。点 **「允许这些脚本并重试」**；不批准的话安装会直接失败（pnpm 不会装进一个没有 `lib/` 的残缺版本）；
+4. 装好回到插件页启用这一行。首次启用会弹激活卡，点它去配置页填 token 与关注仓库（见下文「配置」）。
+
+### 命令行
+
+`dsh plugin` 把参数透传给 pnpm，Git 地址同样可装：
+
+```sh
+dsh plugin --profile web add github:genius-alray/dsh-forge-cnb-bundle
+```
+
+### 从本地源码
+
+```sh
+git clone https://github.com/genius-alray/dsh-forge-cnb-bundle
+cd dsh-forge-cnb-bundle
+npm install     # 会跑 prepare，产出 lib/
+```
+
+然后在 **插件 → 添加插件** 里填这个目录的绝对路径。
+
+Git 装进来的是仓库快照，没有版本列表可更新：升级时先在插件页卸载再装一次，不要只改仓库。
+
 ## 状态
 
 provider 已完整交付，不是分期骨架：
