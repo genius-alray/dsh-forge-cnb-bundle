@@ -135,6 +135,11 @@ describe('viewer declaration', () => {
         if (event === 'loader/volatile-update') volatileListener = listener
         return () => {}
       },
+      // Cordis runs an `inject` callback once its services exist; this composition mounts no connection
+      // service, so the settings RPC route is skipped and only the provider replacement matters here.
+      inject: (_names: readonly string[], callback: (scope: unknown) => void) => {
+        callback({})
+      },
     }
 
     apply(ctx as never, config as never)
