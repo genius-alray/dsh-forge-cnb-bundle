@@ -1,0 +1,47 @@
+{
+  "ref": {
+    "repository": {
+      "forge": "cnb",
+      "host": "cnb.cool",
+      "owner": "alray-lab",
+      "name": "dsh-lab"
+    },
+    "number": 1
+  },
+  "url": "https://cnb.cool/alray-lab/dsh-lab/-/pulls/1",
+  "title": "feat: probe pending review",
+  "state": "open",
+  "draft": false,
+  "stateChanges": [
+    "close"
+  ],
+  "author": "alray",
+  "headBranch": "feat/probe",
+  "headSha": "b7fe22b261993a2c02c0529f496f9895c86ec246",
+  "baseBranch": "main",
+  "baseSha": "2048aab92a271e724c6307b1f2a720074fac6aec",
+  "additions": 6,
+  "deletions": 0,
+  "mergeability": "mergeable",
+  "mergeReady": true,
+  "mergeMethods": [
+    "merge",
+    "squash",
+    "rebase"
+  ],
+  "branchUpdates": [],
+  "reviewDecision": "none",
+  "reviewers": [],
+  "reviewersTruncated": false,
+  "canRequestReviews": true,
+  "checks": [],
+  "checksRollup": "none",
+  "checksTruncated": false,
+  "canRerunChecks": false,
+  "unresolvedThreads": 4,
+  "threadsTruncated": false,
+  "closingIssues": [],
+  "closingIssuesTruncated": false,
+  "updatedAt": "2026-12-12T07:20:24Z",
+  "closedAt": null
+}

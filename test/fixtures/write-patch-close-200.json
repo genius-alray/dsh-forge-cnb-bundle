@@ -1,0 +1,45 @@
+{
+  "number": "3",
+  "state": "closed",
+  "title": "chore: probe write path shapes (throwaway)",
+  "body": "Throwaway PR used for destructive API probing: PATCH close/reopen, PUT merge, rename/binary/empty-patch shapes.",
+  "author": {
+    "username": "alray",
+    "nickname": "Alray",
+    "email": "scrubbed@example.invalid",
+    "is_npc": false
+  },
+  "reviewers": [],
+  "labels": [],
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745",
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  },
+  "head": {
+    "ref": "refs/heads/feat/probe-writes",
+    "sha": "fb41b225f353a514952c439c7bcd46f60b06c45d",
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  },
+  "blocked_on": "unblocked",
+  "merged_by": {
+    "is_npc": false
+  },
+  "mergeable_state": "mergeable",
+  "closed_at": "2026-12-12T05:46:46Z",
+  "is_wip": false,
+  "is_merged": false,
+  "is_force_merged": false,
+  "ban": false,
+  "statuses": {}
+}

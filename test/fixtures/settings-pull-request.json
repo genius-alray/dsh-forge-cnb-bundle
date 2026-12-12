@@ -1,0 +1,8 @@
+{
+  "allow_merge_commit_merge": true,
+  "merge_commit_message_style": "default",
+  "allow_squash_merge": true,
+  "squash_commit_message_style": "default",
+  "allow_rebase_merge": true,
+  "master_auto_as_reviewer": false
+}

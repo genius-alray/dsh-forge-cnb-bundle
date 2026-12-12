@@ -1,0 +1,25 @@
+{
+  "id": "2131626676274937856",
+  "review_id": "2131626676274937856",
+  "review_state": "",
+  "author": {
+    "username": "alray",
+    "nickname": "Alray",
+    "email": "scrubbed@example.invalid",
+    "is_npc": false
+  },
+  "body": "probe: edited inline body",
+  "commit_hash": "fb41b225f353a514952c439c7bcd46f60b06c45d",
+  "path": "src/renamed.txt",
+  "subject_type": "line",
+  "start_side": "right",
+  "start_line": 2,
+  "end_side": "right",
+  "end_line": 2,
+  "diff_hunk": null,
+  "reply_to_comment_id": "0",
+  "reactions": null,
+  "statuses": null,
+  "created_at": "2026-12-12T05:46:17Z",
+  "updated_at": "2026-12-12T05:46:34Z"
+}

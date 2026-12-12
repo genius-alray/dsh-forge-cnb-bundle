@@ -1,0 +1,96 @@
+[
+  {
+    "number": "1",
+    "state": "open",
+    "mergeable_state": "mergeable",
+    "title": "feat: probe pending review",
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "assignees": [],
+    "reviewers": [],
+    "labels": [],
+    "created_at": "2026-12-12T05:01:40Z",
+    "updated_at": "2026-12-12T05:02:47Z",
+    "last_acted_at": "2026-12-12T05:02:47Z",
+    "closed_at": "",
+    "blocked_on": "",
+    "ban": false,
+    "base": {
+      "ref": "refs/heads/main",
+      "sha": "4783be920c55055d4db40a06b7f58a2e1df2d7ee",
+      "repo": {
+        "id": "2131614444518453248",
+        "name": "dsh-lab",
+        "path": "alray-lab/dsh-lab",
+        "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+      }
+    },
+    "head": {
+      "ref": "refs/heads/feat/probe",
+      "sha": "b7fe22b261993a2c02c0529f496f9895c86ec246",
+      "repo": {
+        "id": "2131614444518453248",
+        "name": "dsh-lab",
+        "path": "alray-lab/dsh-lab",
+        "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+      }
+    },
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  },
+  {
+    "number": "3",
+    "state": "closed",
+    "mergeable_state": "merged",
+    "title": "chore: probe write path shapes (throwaway)",
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "assignees": [],
+    "reviewers": [],
+    "labels": [],
+    "created_at": "2026-12-12T05:45:23Z",
+    "updated_at": "2026-12-12T05:47:12Z",
+    "last_acted_at": "2026-12-12T05:47:12Z",
+    "closed_at": "2026-12-12T05:47:13Z",
+    "blocked_on": "",
+    "ban": false,
+    "base": {
+      "ref": "refs/heads/main",
+      "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745",
+      "repo": {
+        "id": "2131614444518453248",
+        "name": "dsh-lab",
+        "path": "alray-lab/dsh-lab",
+        "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+      }
+    },
+    "head": {
+      "ref": "refs/heads/feat/probe-writes",
+      "sha": "bb0c8816d900f32cb62dcb627e597ee2700b5028",
+      "repo": {
+        "id": "2131614444518453248",
+        "name": "dsh-lab",
+        "path": "alray-lab/dsh-lab",
+        "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+      }
+    },
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  }
+]
