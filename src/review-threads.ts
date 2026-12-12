@@ -48,7 +48,7 @@ export function sameCommit(left: string | undefined, right: string): boolean {
 }
 
 /** A root review comment starts a thread; a reply names the comment it answers. */
-export function isThreadRoot(comment: CnbReviewComment): boolean {
+function isThreadRoot(comment: CnbReviewComment): boolean {
   const parent = comment.reply_to_comment_id?.trim()
   return parent === undefined || parent.length === 0 || parent === '0'
 }
@@ -171,13 +171,13 @@ function threadOf(
 }
 
 /** One thread's root and the comments grouped under it, in host root order and oldest comment first. */
-export interface ThreadGroup {
+interface ThreadGroup {
   readonly root: CnbReviewComment
   readonly comments: readonly CnbReviewComment[]
 }
 
 /** Group the read comments into threads, the rule every consumer shares. */
-export function groupThreads(comments: readonly CnbReviewComment[]): readonly ThreadGroup[] {
+function groupThreads(comments: readonly CnbReviewComment[]): readonly ThreadGroup[] {
   const byId = new Map<string, CnbReviewComment>()
   for (const comment of comments) {
     if (!byId.has(comment.id)) byId.set(comment.id, comment)

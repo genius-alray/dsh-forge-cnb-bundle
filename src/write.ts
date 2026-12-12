@@ -6,8 +6,9 @@
  * - A write is attempted exactly once. CNB has no idempotency key, so a retry after an ambiguous failure could
  *   post the comment or review twice; the contract prefers an honest `unknown` over a duplicate.
  * - `submitReview` reads the merge request before it sends anything and refuses with `stale` when the head is no
- *   longer `request.headSha` (see `guardHead` in `actions.ts`, shared with tickets 06 and 07). The read/write gap
- *   is two requests; CNB offers no expected-head parameter, so a push inside that window is undetectable.
+ *   longer `request.headSha` (see `guardHead` in `actions.ts`, shared with every write that names a commit). The
+ *   read/write gap is two requests; CNB offers no expected-head parameter, so a push inside that window is
+ *   undetectable.
  * - A submission is a published review: CNB has no usable pending review (`event:"pending"` creates an orphan that
  *   `GET /reviews` never lists), so `kind:'comment'` publishes `event:"comment"` with one inline comment.
  * - CNB's review response carries no web URL, so a success URL is the merge request's page with the review id as a
@@ -121,7 +122,7 @@ function reviewFailure(failure: ForgeActionFailure): ForgeReviewResult {
   return { ok: false, code, message: failure.message }
 }
 
-/** The writes this ticket adds. Wired into the provider at its `WIRING` marker. */
+/** The writes this module adds. */
 export interface WriteReader {
   /** `POST /{repo}/-/pulls/{n}/comments`: one conversation comment, attempted once. */
   addComment(ref: ChangeRequestRef, body: string, signal: AbortSignal): Promise<ForgeActionFailure | undefined>
