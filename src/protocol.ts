@@ -24,6 +24,13 @@ export const FORGE_CNB_PACKAGE = '@local/dsh-forge-cnb-bundle'
 /** Key for `plugins.row.config`: `<package name>#<row id>` exactly as `rowConfigKey` builds it. */
 export const ROW_CONFIG_KEY = `${FORGE_CNB_PACKAGE}#${FORGE_CNB_ENTRY_ID}`
 
+/**
+ * Key for `plugins.bundle.activation`: the bundle's own package name, exactly as the Plugins list shows it.
+ *
+ * The owner keys the slot by the enabled bundle, so a key that differs from `package.json.name` never renders.
+ */
+export const ACTIVATION_KEY = FORGE_CNB_PACKAGE
+
 /** The single logical RPC channel the browser half talks to (research §5.1). */
 export const RPC_CHANNEL = '/forge-cnb'
 
