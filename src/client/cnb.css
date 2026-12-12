@@ -1,0 +1,142 @@
+/* CNB settings page: scoped by the .cnb- prefix, colored with the shell's theme tokens. */
+
+.cnb-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: var(--dsh-content-font-size, 13px);
+  color: var(--dsw-alias-label-primary);
+}
+
+.cnb-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cnb-intro,
+.cnb-hint,
+.cnb-muted {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.5;
+}
+
+.cnb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--dsw-alias-border-secondary);
+  border-radius: 10px;
+}
+
+.cnb-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cnb-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cnb-label {
+  font-weight: 600;
+}
+
+.cnb-textarea,
+.cnb-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-secondary);
+  border-radius: 8px;
+  background: var(--dsw-alias-fill-secondary, transparent);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.cnb-textarea {
+  min-height: 96px;
+  resize: vertical;
+  font-family: var(--dsw-font-mono, monospace);
+}
+
+.cnb-textarea[aria-invalid='true'],
+.cnb-input[aria-invalid='true'] {
+  border-color: var(--dsw-alias-label-danger);
+}
+
+.cnb-error {
+  margin: 0;
+  color: var(--dsw-alias-label-danger);
+  line-height: 1.5;
+}
+
+.cnb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.cnb-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cnb-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cnb-notice {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.5;
+}
+
+.cnb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cnb-repo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cnb-repo-slug {
+  font-family: var(--dsw-font-mono, monospace);
+}
+
+.cnb-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cnb-code {
+  padding: 4px 8px;
+  border: 1px solid var(--dsw-alias-border-secondary);
+  border-radius: 6px;
+  background: var(--dsw-alias-fill-secondary, transparent);
+  font-family: var(--dsw-font-mono, monospace);
+  user-select: all;
+  word-break: break-all;
+}

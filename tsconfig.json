@@ -15,5 +15,6 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src", "test", "probe", "scripts", "vitest.config.ts"]
+  "include": ["src", "test", "probe", "scripts", "vitest.config.ts"],
+  "exclude": ["src/client"]
 }
