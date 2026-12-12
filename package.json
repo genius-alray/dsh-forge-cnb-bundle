@@ -27,6 +27,7 @@
   },
   "scripts": {
     "build": "npm run build:host && npm run build:client",
+    "prepare": "tsc -p tsconfig.build.json && node scripts/build-client.mjs",
     "build:host": "tsc -p tsconfig.build.json",
     "build:client": "node scripts/build-client.mjs",
     "typecheck": "npm run typecheck:host && npm run typecheck:client",
