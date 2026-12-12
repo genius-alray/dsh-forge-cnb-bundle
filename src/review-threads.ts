@@ -28,8 +28,12 @@ import type {
   ForgeThreadId,
 } from '@deepseek-ai/dsh-experimental-forge'
 
-import type { CnbDiffHunk, CnbReviewComment } from './api/types.js'
-import { nonEmpty } from './support.js'
+import type { CnbApi } from './api/port.js'
+import type { CnbDiffHunk, CnbPage, CnbReview, CnbReviewComment } from './api/types.js'
+import { nonEmpty, rethrowIfAborted } from './support.js'
+
+/** One CNB comment page; CNB clamps a larger `page_size` to this. */
+const COMMENT_PAGE_SIZE = 100
 
 /** The `prefix` CNB records for each hunk line type, used only when `prefix` is empty. */
 const HUNK_PREFIX: Readonly<Record<string, string>> = {
@@ -215,4 +219,90 @@ export function synthesizeThreads(
  */
 export function countReviewThreads(comments: readonly CnbReviewComment[]): number {
   return groupThreads(comments).length
+}
+
+/** One walked comment and the review whose comment page listed it. */
+export interface WalkedComment {
+  readonly reviewId: string
+  readonly comment: CnbReviewComment
+}
+
+/** The comments one bounded walk read, and whether a page or a budget cut it short. */
+export interface ReviewCommentWalk {
+  readonly comments: readonly WalkedComment[]
+  readonly truncated: boolean
+}
+
+/** Inputs of {@link walkReviewComments}. */
+export interface ReviewCommentWalkOptions {
+  /** Transport already built for the repository's host. */
+  readonly api: CnbApi
+  /** Repository route slug. */
+  readonly slug: string
+  /** Merge request number. */
+  readonly number: number
+  /** The already-read review page; the caller owns its own page/budget choice. */
+  readonly reviews: CnbPage<CnbReview>
+  /** Most review comments the walk may read. */
+  readonly maxComments: number
+  /** Most reviews the walk may inspect. */
+  readonly maxReviews: number
+  /** Caller cancellation, passed to every page read. */
+  readonly signal: AbortSignal
+  /** Stop at the first page that contains this comment id, instead of reading every page. */
+  readonly findCommentId?: string
+}
+
+/**
+ * Walk the review comments of a merge request in host order, one bounded page at a time.
+ *
+ * This is the one bounded read of `review.ts` (rendering threads), `snapshot.ts` (counting them), and
+ * `threads.ts` (resolving a write target): CNB tells a root from a reply only after the comment is read, so
+ * a thread budget cannot be applied before spending comment reads.
+ *
+ * Truncation is reported whenever the review page, a comment page, or the comment budget cuts the read
+ * short. A `findCommentId` search that hits inside the budget reports no truncation, because the answer was
+ * found; a search that does not is bounded like any other read.
+ *
+ * @returns the comments read and whether the read was cut short.
+ */
+export async function walkReviewComments(options: ReviewCommentWalkOptions): Promise<ReviewCommentWalk> {
+  const { api, slug, number, reviews, maxComments, maxReviews, signal, findCommentId } = options
+  let truncated = reviews.items.length > maxReviews
+    || (reviews.total !== null && reviews.total > reviews.items.length)
+    || reviews.truncated
+  let remaining = Math.max(maxComments, 0)
+  const comments: WalkedComment[] = []
+
+  for (const review of reviews.items.slice(0, Math.max(maxReviews, 0))) {
+    if (remaining <= 0) {
+      // Another review is unread: its comments cannot be in the walk.
+      truncated = true
+      break
+    }
+    const page = await api.reviewComments(
+      slug,
+      number,
+      review.id,
+      { pageSize: COMMENT_PAGE_SIZE, maxItems: remaining + 1 },
+      signal,
+    )
+    rethrowIfAborted(signal)
+    const kept = page.items.slice(0, remaining)
+    comments.push(...kept.map((comment) => ({ reviewId: review.id, comment })))
+    if (findCommentId !== undefined && kept.some((comment) => comment.id === findCommentId)) {
+      return { comments, truncated }
+    }
+    if (page.items.length > remaining || (page.total !== null && page.total > page.items.length)) {
+      truncated = true
+      remaining = 0
+      break
+    }
+    remaining -= page.items.length
+    if (page.total === null && page.truncated) {
+      truncated = true
+      break
+    }
+  }
+  return { comments, truncated }
 }

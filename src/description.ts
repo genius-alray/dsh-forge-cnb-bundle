@@ -33,7 +33,6 @@ import type {
 } from '@deepseek-ai/dsh-experimental-forge'
 
 import { asForgeFailure } from './api/failure.js'
-import type { CnbApi } from './api/port.js'
 import type {
   CnbActor,
   CnbCommit,
@@ -44,6 +43,7 @@ import type {
   CnbReview,
 } from './api/types.js'
 import { repositorySlug } from './identity.js'
+import { isFailure, nonEmpty, rethrowIfAborted, resolveApi, type TokenAndTransport } from './support.js'
 
 /** Most activity entries one read returns; CNB's page maximum, so one full page per source. */
 export const MAX_ACTIVITY_ITEMS = 100
@@ -66,12 +66,7 @@ const VERDICTS: Readonly<Record<string, ReviewVerdict>> = {
 }
 
 /** Inputs a reader needs from the provider; `index.ts` supplies the same token path readiness uses. */
-export interface DescriptionReaderOptions {
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
-}
+export interface DescriptionReaderOptions extends TokenAndTransport {}
 
 /** The reads this ticket adds. */
 export interface DescriptionReader {
@@ -96,26 +91,10 @@ interface ActivitySource<T> {
   readonly truncated: boolean
 }
 
-function isFailure(value: CnbApi | ForgeFailure): value is ForgeFailure {
-  return typeof (value as ForgeFailure).code === 'string'
-}
-
-/** An empty CNB string means "absent"; the contract wants null or undefined there, not `""`. */
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim()
-  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed
-}
-
 /** A time the contract can order, or undefined when the host reported none or not an ISO 8601 instant. */
 function timeOf(value: string | undefined): string | undefined {
   const time = nonEmpty(value)
   return time !== undefined && !Number.isNaN(Date.parse(time)) ? time : undefined
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
 }
 
 /** The contract's author shape, with an absent account reported as null. */
@@ -232,28 +211,9 @@ async function newestSource<T>(
 
 /** Build the reader the provider wires into its three description and activity members. */
 export function createDescriptionReader(options: DescriptionReaderOptions): DescriptionReader {
-  const { apiForToken, resolveToken } = options
-
-  /** Build (or report) the transport for one host, resolving the token once per read. */
-  async function apiFor(host: string): Promise<CnbApi | ForgeFailure> {
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asForgeFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
-      }
-    }
-    return apiForToken(token)
-  }
-
   return {
     async readDescription(ref, signal) {
-      const api = await apiFor(ref.repository.host)
+      const api = await resolveApi(options, ref.repository.host)
       if (isFailure(api)) return api
       const slug = repositorySlug(ref.repository)
       try {
@@ -288,7 +248,7 @@ export function createDescriptionReader(options: DescriptionReaderOptions): Desc
     },
 
     async readActivity(ref, signal) {
-      const api = await apiFor(ref.repository.host)
+      const api = await resolveApi(options, ref.repository.host)
       if (isFailure(api)) return api
       const slug = repositorySlug(ref.repository)
       try {
@@ -318,7 +278,7 @@ export function createDescriptionReader(options: DescriptionReaderOptions): Desc
     },
 
     async reviewerCandidates(ref, query, signal) {
-      const api = await apiFor(ref.repository.host)
+      const api = await resolveApi(options, ref.repository.host)
       if (isFailure(api)) return api
       const slug = repositorySlug(ref.repository)
       const needle = query.trim().toLowerCase()

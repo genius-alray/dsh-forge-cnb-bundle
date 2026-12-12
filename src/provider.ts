@@ -35,6 +35,7 @@ import { createSnapshotReader } from './snapshot.js'
 import { createWriteReader } from './write.js'
 import { createThreadWriter } from './threads.js'
 import { createHeadFinder, createViewerReader, type ViewerReadFailure } from './viewer.js'
+import { messageOf } from './support.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -82,11 +83,6 @@ export interface ProviderDeps {
 export interface CnbProvider extends ForgeProvider {
   /** The most recent partial viewer read of this provider, or undefined when it did not leave one. */
   viewerReadFailure(): ViewerReadFailure | undefined
-}
-
-/** A one-line message for a thrown value. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /**

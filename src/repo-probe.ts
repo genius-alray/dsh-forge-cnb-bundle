@@ -13,6 +13,7 @@
 import { CnbApiError } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { ReadinessView, RepoConnectivity, RepoState } from './protocol.js'
+import { messageOf } from './support.js'
 
 /** Everything one probe needs; `index.ts` supplies the live token/transport seams. */
 export interface RepoProbeOptions {
@@ -26,11 +27,6 @@ export interface RepoProbeOptions {
   readonly createApi: (token: string) => CnbApi
   /** Cancellation from the RPC request. */
   readonly signal: AbortSignal
-}
-
-/** One-line message for any thrown value. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /**

@@ -17,14 +17,10 @@ import { CnbApiError, asActionFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { CnbPull } from './api/types.js'
 import { repositorySlug } from './identity.js'
+import { isFailure, messageOf, rethrowIfAborted, resolveApi, type TokenAndTransport } from './support.js'
 
 /** The two inputs every write needs from the provider; `index.ts` builds them from configuration. */
-export interface WriteDeps {
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
-}
+export interface WriteDeps extends TokenAndTransport {}
 
 /** A resolved transport plus the CNB route operands of one change request. */
 export interface WriteTarget {
@@ -44,17 +40,6 @@ export type GuardedWrite =
   | { readonly ok: true; readonly target: WriteTarget; readonly pull: CnbPull }
   | { readonly ok: false; readonly failure: ForgeActionFailure }
 
-/** The one-line message of any thrown value. */
-export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-/** Abort-shaped failures are the caller's cancellation. The registry discards an aborted call, so never answer it. */
-export function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the write was cancelled')
-}
-
 /**
  * Resolve the token and transport for one write.
  *
@@ -70,22 +55,18 @@ export async function resolveWriteTarget(
   deps: WriteDeps,
 ): Promise<TargetResult> {
   const host = ref.repository.host.trim().toLowerCase()
-  let token: string | undefined
-  try {
-    token = await deps.resolveToken(host)
-  } catch (error) {
-    return { ok: false, failure: { code: 'failed', message: messageOf(error) } }
-  }
-  if (token === undefined || token.trim().length === 0) {
+  const api = await resolveApi(deps, host)
+  if (isFailure(api)) {
+    // The action vocabulary has no `unavailable`/`not-found`; a token-resolution failure is `failed`.
     return {
       ok: false,
       failure: {
-        code: 'unauthenticated',
-        message: `forge-cnb: no token is configured for ${host}; run \`cnb login\` and save the token in the plugin settings`,
+        code: api.code === 'unauthenticated' ? 'unauthenticated' : 'failed',
+        message: api.message,
       },
     }
   }
-  return { ok: true, target: { api: deps.apiForToken(token.trim()), slug: repositorySlug(ref.repository), number: ref.number } }
+  return { ok: true, target: { api, slug: repositorySlug(ref.repository), number: ref.number } }
 }
 
 /**

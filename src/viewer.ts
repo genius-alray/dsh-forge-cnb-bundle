@@ -41,6 +41,7 @@ import { asForgeFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { CnbPullSummary } from './api/types.js'
 import { branchName, changeRequestUrl, repositorySlug } from './identity.js'
+import { isFailure, messageOf, rethrowIfAborted, resolveApi, type TokenAndTransport } from './support.js'
 
 /** The lists this provider offers: `review-requested` cannot be read across repositories. */
 const VIEWER_FILTERS: ReadonlySet<ForgeViewerFilter> = new Set(['authored', 'involved'])
@@ -91,17 +92,13 @@ export interface ViewerReadFailure {
 }
 
 /** Inputs the viewer reader needs from the provider; `index.ts` supplies the token path readiness uses. */
-export interface ViewerReaderOptions {
+export interface ViewerReaderOptions extends TokenAndTransport {
   /** Lowercase hosts the provider serves. */
   readonly hosts: readonly string[]
   /** Watched repository slugs, in configured order. Empty declares no viewer capability at all. */
   readonly watchRepos: readonly string[]
   /** Most merge requests one list read returns, from configuration. */
   readonly maxViewerItems: number
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
   /** Where a partial read's failure is reported; `index.ts` passes the plugin logger. */
   readonly log: (message: string) => void
 }
@@ -121,16 +118,6 @@ export interface ViewerReader {
 /** A message for an unsupported query: the registry rejects these before they reach a provider. */
 function unsupported(message: string): ForgeFailure {
   return { code: 'unsupported', message }
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** A repository slug split back into the contract's owner path and name. */
@@ -325,11 +312,6 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
     }
   }
 
-  /** Separate a resolved transport and login from the failure that prevented them. */
-  function isFailure(value: { readonly api: CnbApi; readonly login: string } | ForgeFailure): value is ForgeFailure {
-    return typeof (value as ForgeFailure).code === 'string'
-  }
-
   /**
    * Resolve the token and the viewer login that every read of one host needs.
    *
@@ -340,14 +322,8 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
     host: string,
     signal: AbortSignal,
   ): Promise<{ readonly api: CnbApi; readonly login: string } | ForgeFailure> {
-    const token = await options.resolveToken(host)
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `forge-cnb: no token is configured for ${host}; cannot read the viewer lists`,
-      }
-    }
-    const api = options.apiForToken(token)
+    const api = await resolveApi(options, host)
+    if (isFailure(api)) return api
     let login: string
     try {
       login = (await api.user(signal)).username?.trim() ?? ''
@@ -535,11 +511,11 @@ export function createHeadFinder(options: HeadFinderOptions): HeadFinder {
       throw new Error(`forge-cnb does not serve ${repository.host}; add it to the provider's hosts setting`)
     }
     const slug = repositorySlug(repository)
-    const token = await options.resolveToken(host)
-    if (token === undefined || token.trim().length === 0) {
-      throw new Error(`forge-cnb: no token is configured for ${host}; cannot look up ${slug}`)
+    const api = await resolveApi(options, host)
+    if (isFailure(api)) {
+      // `findByHead` has no failure result in the contract, so a missing token is thrown.
+      throw new Error(`forge-cnb: cannot look up ${slug}: ${api.message}`)
     }
-    const api = options.apiForToken(token)
 
     // A branch on the default branch is the repository itself, never one of its merge requests.
     const defaultBranch = await api.gitHead(slug, signal)

@@ -30,16 +30,13 @@ import { asForgeFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { CnbCommit, CnbCompare, CnbCompareFile, CnbPull } from './api/types.js'
 import { repositorySlug } from './identity.js'
+import { isFailure, nonEmpty, rethrowIfAborted, resolveApi, type TokenAndTransport } from './support.js'
 
 /** Mode Git writes for a regular file; CNB sends `"0"` for a delete. */
 const DEFAULT_MODE = '100644'
 
 /** Inputs the diff reader needs from the provider; `index.ts` supplies the same token path readiness uses. */
-export interface DiffReaderOptions {
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
+export interface DiffReaderOptions extends TokenAndTransport {
   /** Most changed files one patch may assemble. */
   readonly maxFiles: number
 }
@@ -60,18 +57,6 @@ export interface DiffReader {
 
   /** The merge request's commits, oldest first, at its current head. */
   commits(ref: ChangeRequestRef, signal: AbortSignal): Promise<ForgeCommitList | ForgeFailure>
-}
-
-/** An empty CNB string means "absent"; the diff headers want a path, not `""`. */
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim()
-  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
 }
 
 /** The mode Git would write for this file; CNB reports `"0"` for a delete and may omit it. */
@@ -187,29 +172,7 @@ function patchOf(compare: CnbCompare, maxFiles: number): string | ForgeFailure {
 
 /** Build the reader the provider wires into `diff`. */
 export function createDiffReader(options: DiffReaderOptions): DiffReader {
-  const { apiForToken, resolveToken, maxFiles } = options
-
-  /** Build (or report) the transport for one host, resolving the token once per read. */
-  async function apiFor(host: string): Promise<CnbApi | ForgeFailure> {
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asForgeFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
-      }
-    }
-    return apiForToken(token)
-  }
-
-  /** Separate a resolved transport from the failure token resolution reported instead. */
-  function isFailure(value: CnbApi | ForgeFailure): value is ForgeFailure {
-    return typeof (value as ForgeFailure).code === 'string'
-  }
+  const { maxFiles } = options
 
   /** Read the merge request's single-PR object, or the transport failure. */
   async function readPull(
@@ -262,7 +225,7 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
     async diff(ref, headSha, signal, base) {
       const host = ref.repository.host.trim().toLowerCase()
       const slug = repositorySlug(ref.repository)
-      const api = await apiFor(host)
+      const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
       const pull = await readPull(api, slug, ref.number, signal)
@@ -280,7 +243,7 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
     async compare(ref, base, head, signal) {
       const host = ref.repository.host.trim().toLowerCase()
       const slug = repositorySlug(ref.repository)
-      const api = await apiFor(host)
+      const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
       const compare = await readCompare(api, slug, base, head, signal)
@@ -293,7 +256,7 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
     async mergeBase(ref, base, head, signal) {
       const host = ref.repository.host.trim().toLowerCase()
       const slug = repositorySlug(ref.repository)
-      const api = await apiFor(host)
+      const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
       // CNB has no merge-base-only endpoint: `base_commit` merely echoes the argument (research §2 #15), so the
@@ -310,7 +273,7 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
     async fileText(ref, commit, path, signal) {
       const host = ref.repository.host.trim().toLowerCase()
       const slug = repositorySlug(ref.repository)
-      const api = await apiFor(host)
+      const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
       let content: { readonly type: string; readonly text: string }
@@ -334,7 +297,7 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
     async commits(ref, signal) {
       const host = ref.repository.host.trim().toLowerCase()
       const slug = repositorySlug(ref.repository)
-      const api = await apiFor(host)
+      const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
       // The head is the merge request's, not the newest listed commit: `headSha` must name the commit the list

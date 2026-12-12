@@ -31,11 +31,11 @@ import type { CnbReviewCommentSubmission, CnbReviewSubmission } from './api/type
 import {
   type WriteDeps,
   guardHead,
-  rethrowIfAborted,
   resolveWriteTarget,
   writeFailure,
 } from './actions.js'
 import { changeRequestUrl } from './identity.js'
+import { rethrowIfAborted } from './support.js'
 
 /**
  * Review body for a contract `kind:'comment'` submission, which has no review summary of its own.

@@ -37,6 +37,7 @@ import type { CnbApi } from './api/port.js'
 import type { CnbMergeRequest, CnbPull } from './api/types.js'
 import { guardHead } from './actions.js'
 import { repositorySlug } from './identity.js'
+import { isActionFailure, isFailure, messageOf, rethrowIfAborted, resolveApi } from './support.js'
 
 /** What the action handler needs from the provider: the same token path readiness and snapshots use. */
 export interface ActionHandlerOptions {
@@ -70,22 +71,6 @@ export interface ActionHandler {
   ): Promise<ForgeActionFailure | undefined>
 }
 
-/** Abort-shaped failures are the caller's cancellation, never an action failure the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the action was cancelled')
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return typeof error === 'string' ? error : String(error)
-}
-
-/** Separate a resolved transport from the failure token resolution reported instead. */
-function isFailure(value: CnbApi | ForgeActionFailure): value is ForgeActionFailure {
-  return typeof (value as ForgeActionFailure).code === 'string'
-}
-
 /** Whether CNB answered the request, whatever it answered. Only a server answer can be classified as a refusal. */
 function serverAnswered(error: unknown): boolean {
   return error instanceof CnbApiError && error.status !== undefined
@@ -104,24 +89,17 @@ function cannot(action: string, why: string): ForgeActionFailure {
 
 /** Build the action handler the provider spreads into its three action members. */
 export function createActionHandler(options: ActionHandlerOptions): ActionHandler {
-  const { apiForToken, resolveToken } = options
-
   /** Resolve the transport for one ref, or the `unauthenticated` failure that replaces it. */
   async function apiFor(ref: ChangeRequestRef): Promise<CnbApi | ForgeActionFailure> {
-    const host = ref.repository.host.trim().toLowerCase()
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asActionFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
+    const api = await resolveApi(options, ref.repository.host.trim().toLowerCase())
+    if (isFailure(api)) {
+      // The action vocabulary has no `unavailable`/`not-found`; a token-resolution failure is `failed`.
       return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
+        code: api.code === 'unauthenticated' ? 'unauthenticated' : 'failed',
+        message: api.message,
       }
     }
-    return apiForToken(token)
+    return api
   }
 
   return {
@@ -175,7 +153,7 @@ export function createActionHandler(options: ActionHandlerOptions): ActionHandle
       }
 
       const api = await apiFor(ref)
-      if (isFailure(api)) return api
+      if (isActionFailure(api)) return api
       const slug = repositorySlug(ref.repository)
       const target = change === 'close' ? 'closed' : 'open'
 
@@ -239,7 +217,7 @@ export function createActionHandler(options: ActionHandlerOptions): ActionHandle
       }
 
       const api = await apiFor(ref)
-      if (isFailure(api)) return api
+      if (isActionFailure(api)) return api
       const slug = repositorySlug(ref.repository)
 
       try {

@@ -46,6 +46,7 @@ import type { CnbApi } from './api/port.js'
 import type {
   CnbAccessLevel,
   CnbCommitStatus,
+  CnbPage,
   CnbPull,
   CnbPullCommitStatuses,
   CnbPullFile,
@@ -56,7 +57,14 @@ import type {
   CnbReviewer,
 } from './api/types.js'
 import { branchName, changeRequestUrl, repositorySlug } from './identity.js'
-import { countReviewThreads } from './review-threads.js'
+import { countReviewThreads, walkReviewComments } from './review-threads.js'
+import {
+  isFailure,
+  nonEmpty,
+  rethrowIfAborted,
+  resolveApi,
+  type TokenAndTransport,
+} from './support.js'
 
 /** Repository access levels that may close, reopen, or request reviews. CNB spells maintainer `Master`. */
 const WRITE_ACCESS_LEVELS: ReadonlySet<string> = new Set(['owner', 'master', 'developer'])
@@ -68,11 +76,7 @@ const MAX_COUNTED_REVIEWS = 10
 const REVIEW_PAGE = { pageSize: 100, maxItems: MAX_COUNTED_REVIEWS + 1 } as const
 
 /** Inputs a reader needs from the provider; `index.ts` supplies the same token path readiness uses. */
-export interface SnapshotReaderOptions {
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
+export interface SnapshotReaderOptions extends TokenAndTransport {
   /** Most review comments one snapshot reads while counting threads. */
   readonly maxReviewThreads: number
 }
@@ -115,28 +119,6 @@ interface RepositoryContext {
 interface ThreadCount {
   readonly unresolved: number
   readonly truncated: boolean
-}
-
-/** Separate a resolved transport from the failure token resolution reported instead. */
-function isFailure(value: CnbApi | ForgeFailure): value is ForgeFailure {
-  return typeof (value as ForgeFailure).code === 'string'
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return typeof error === 'string' ? error : String(error)
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
-}
-
-/** An empty CNB string means "absent"; the contract wants null there, not `""`. */
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim()
-  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed
 }
 
 /** Group refs by repository while preserving the caller's order, so `results` stays readable. */
@@ -521,63 +503,28 @@ async function countThreads(
   api: CnbApi,
   slug: string,
   number: number,
-  page: { readonly items: readonly CnbReview[]; readonly total: number | null; readonly truncated: boolean },
+  reviews: CnbPage<CnbReview>,
   maxComments: number,
   signal: AbortSignal,
 ): Promise<ThreadCount> {
-  let truncated = page.items.length > MAX_COUNTED_REVIEWS
-    || (page.total !== null && page.total > page.items.length)
-    || page.truncated
-  let remaining = Math.max(maxComments, 0)
-  const comments: CnbReviewComment[] = []
-
-  for (const review of page.items.slice(0, MAX_COUNTED_REVIEWS)) {
-    if (remaining <= 0) {
-      // Another review is unread: its threads cannot be in the count.
-      truncated = true
-      break
-    }
-    const pageComments = await api.reviewComments(
-      slug,
-      number,
-      review.id,
-      { pageSize: 100, maxItems: remaining + 1 },
-      signal,
-    )
-    comments.push(...pageComments.items.slice(0, remaining))
-    if (pageComments.items.length > remaining) {
-      truncated = true
-      remaining = 0
-    } else {
-      remaining -= pageComments.items.length
-    }
-    if (pageComments.total !== null && pageComments.total > pageComments.items.length) truncated = true
-    else if (pageComments.total === null && pageComments.truncated) truncated = true
+  const walk = await walkReviewComments({
+    api,
+    slug,
+    number,
+    reviews,
+    maxComments,
+    maxReviews: MAX_COUNTED_REVIEWS,
+    signal,
+  })
+  return {
+    unresolved: countReviewThreads(walk.comments.map((entry) => entry.comment)),
+    truncated: walk.truncated,
   }
-
-  return { unresolved: countReviewThreads(comments), truncated }
 }
 
 /** Build the reader the provider wires into `fetch`, `fetchBriefs`, and `fetchChecks`. */
 export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotReader {
-  const { apiForToken, resolveToken, maxReviewThreads } = options
-
-  /** Build (or report) the transport for one host, resolving the token once per batch. */
-  async function apiFor(host: string): Promise<CnbApi | ForgeFailure> {
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asForgeFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
-      }
-    }
-    return apiForToken(token)
-  }
+  const { maxReviewThreads } = options
 
   /** The two repository-level reads, each degrading only the fields it feeds. */
   async function repositoryContext(api: CnbApi, slug: string, signal: AbortSignal): Promise<RepositoryContext> {
@@ -714,7 +661,7 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
     const results = new Map<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>()
     for (const batch of groupByRepository(refs)) {
       rethrowIfAborted(signal)
-      const api = await apiFor(batch.host)
+      const api = await resolveApi(options, batch.host)
       if (isFailure(api)) {
         for (const ref of batch.refs) results.set(changeRequestKey(ref), api)
         continue
@@ -731,7 +678,7 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
       const results = new Map<ChangeRequestKey, ChangeRequestBrief | ForgeFailure>()
       for (const batch of groupByRepository(refs)) {
         rethrowIfAborted(signal)
-        const api = await apiFor(batch.host)
+        const api = await resolveApi(options, batch.host)
         if (isFailure(api)) {
           for (const ref of batch.refs) results.set(changeRequestKey(ref), api)
           continue
