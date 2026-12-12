@@ -1,12 +1,16 @@
 /**
- * The CNB `ForgeProvider`: identity and readiness now, with every other member present so the package
- * type-checks and the registry can dispatch.
+ * The CNB `ForgeProvider`.
  *
- * The provider ships the complete transport (`src/api/`) plus the member halves earlier tickets built: identity
- * and readiness (ticket 01), merge request snapshots (ticket 02), and the diff, file text, commit, compare,
- * and merge-base reads (ticket 03). Later tickets add their own member objects at the `WIRING` marker below;
- * they do not touch the transport. A member no ticket has implemented honestly returns a failure naming the
- * ticket that will, and never fabricates data.
+ * The provider implements the forge contract over one transport seam (`src/api/`, the only module that talks
+ * HTTP). Every member below is a finished implementation: identity and readiness, merge request snapshots,
+ * briefs and checks, the diff/file/commit reads, description and activity, review threads and their writes,
+ * conversation comments, review submission, merge, state changes, review requests, and `findByHead`. The
+ * viewer lists exist only when `watchRepos` names at least one repository, because CNB answers no
+ * cross-repository list.
+ *
+ * One member is deliberately, permanently unavailable: `markReady` fails because CNB's `is_wip` flag is
+ * read-only. Nothing here fabricates data to fill a field CNB does not report; the README's capability map
+ * records what is implemented, approximated, and omitted.
  */
 
 import type {
@@ -47,11 +51,11 @@ export interface ProviderDeps {
   readonly apiEndpoint: string
   /** Deadline for one transport request; keep it strictly below the registry's own fetch deadline. */
   readonly fetchTimeoutMs: number
-  /** Poll batching the registry may use once `fetch` exists; declared now so it is validated on registration. */
+  /** Poll batching the registry may use; the configured default is declared on the provider. */
   readonly snapshotBatchSize?: number
   /** The same bound for briefs. */
   readonly briefBatchSize?: number
-  /** Most review comments one snapshot reads while counting review threads. */
+  /** Most review comments one snapshot or review read spends. */
   readonly maxReviewThreads?: number
   /** Repository slugs the viewer lists span; empty declares no viewer capability. */
   readonly watchRepos?: readonly string[]
@@ -89,7 +93,7 @@ export interface CnbProvider extends ForgeProvider {
  * Assemble the provider.
  *
  * @param deps live configuration and injectable seams.
- * @returns a `ForgeProvider` whose implemented members work and whose remaining members are honest stubs.
+ * @returns a `ForgeProvider` whose implemented members work and whose one unavailable member says why.
  */
 export function createProvider(deps: ProviderDeps): CnbProvider {
   const served = new Set(deps.hosts.map((host) => host.trim().toLowerCase()).filter((host) => host.length > 0))
@@ -115,8 +119,7 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
 
   // The reader owns every read behind `fetch`/`fetchBriefs`/`fetchChecks`: one `pull-in-batch` per
   // repository, one repository-level access/settings read per repository per call, and the bounded thread
-  // count. It resolves tokens through the same path readiness uses, so a fetch after a successful probe does
-  // not repeat the credential lookup logic (though it does resolve the token again).
+  // count. It resolves tokens through the same path readiness uses.
   const snapshots = createSnapshotReader({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
@@ -152,8 +155,8 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
     maxFiles: deps.maxFiles ?? 3_000,
   })
 
-  // The review reader verifies the head before it synthesizes a thread, and spends the same
-  // `maxReviewThreads` comment budget ticket 02 uses to count threads.
+  // The review reader verifies the head before it synthesizes threads, and spends the same
+  // `maxReviewThreads` comment budget the snapshot uses to count them.
   const reviews = createReviewReader({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
@@ -161,15 +164,15 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
   })
 
   // Writes share the same token path and transport as reads. `write.ts` owns the head guard and the write-failure
-  // vocabulary; tickets 06/07 reuse `guardHead` from `actions.ts` rather than copying it.
+  // vocabulary; `writeReview` and the actions reuse `guardHead` from `actions.ts` rather than copying it.
   const writes = createWriteReader({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
   })
 
-  // Replies and comment edits reuse the same token path and the shared head guard. The writer resolves a
-  // thread/comment id to its owning review id under the same `maxReviewThreads` comment budget `readReview`
-  // spends, because CNB's write routes are addressed by review id, not by thread id.
+  // Replies and comment edits resolve a thread/comment id to its owning review id under the same
+  // `maxReviewThreads` comment budget `readReview` spends, because CNB's write routes are addressed by review
+  // id, not by thread id.
   const threads = createThreadWriter({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
@@ -194,7 +197,7 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
     snapshotBatchSize: deps.snapshotBatchSize ?? 4,
     briefBatchSize: deps.briefBatchSize ?? 8,
 
-    // ----- viewer lists (ticket 08) --------------------------------------
+    // ----- viewer lists ---------------------------------------------------
     // All three members or none: the registry drops the whole source when one is missing, and with no watched
     // repository the panel must show "not configured" instead of an empty list.
     ...(viewer.capability === undefined || viewer.listForViewer === undefined || viewer.countForViewer === undefined
@@ -205,7 +208,7 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
           countForViewer: viewer.countForViewer,
         }),
 
-    // ----- identity ------------------------------------------------------
+    // ----- identity -------------------------------------------------------
     repositoryFromRemote(url: string): ForgeRepository | undefined {
       return repositoryFromRemote(url, hosts)
     },
@@ -218,7 +221,7 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
       return changeRequestUrl(ref)
     },
 
-    // ----- readiness -----------------------------------------------------
+    // ----- readiness ------------------------------------------------------
     async readiness(host: string, signal: AbortSignal) {
       const normalized = host.trim().toLowerCase()
       if (!served.has(normalized)) {
@@ -242,29 +245,29 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
       }
     },
 
-    // ----- the diagnostic the viewer lists cannot carry (A1) --------------
+    /** The last partial viewer read, for the settings page's status channel; see {@link CnbProvider}. */
     viewerReadFailure: viewer.lastFailure,
 
-    // ----- file URL (pure identity, no host read) ------------------------
+    // ----- file URL (pure identity, no host read) -------------------------
     fileUrl(ref: ChangeRequestRef, commit: string, path: string): string {
       return fileUrl(ref.repository, commit, path)
     },
 
-    // ----- merge request reads (ticket 02) -------------------------------
+    // ----- merge request reads --------------------------------------------
     fetch: snapshots.fetch,
 
     fetchBriefs: snapshots.fetchBriefs,
 
     fetchChecks: snapshots.fetchChecks,
 
-    // ----- description, activity, and reviewer candidates (ticket 11) ----
+    // ----- description, activity, and reviewer candidates -----------------
     readDescription: descriptions.readDescription,
 
     readActivity: descriptions.readActivity,
 
     reviewerCandidates: descriptions.reviewerCandidates,
 
-    // ----- diff and file reads (ticket 03) -------------------------------
+    // ----- diff and file reads --------------------------------------------
     diff: diffs.diff,
 
     compare: diffs.compare,
@@ -275,50 +278,34 @@ export function createProvider(deps: ProviderDeps): CnbProvider {
 
     commits: diffs.commits,
 
-    // ----- review threads (ticket 04) ------------------------------------
+    // ----- review threads -------------------------------------------------
     readReview: reviews.readReview,
 
-    // ----- writes (ticket 05) --------------------------------------------
+    // ----- writes ---------------------------------------------------------
     addComment: writes.addComment,
 
     submitReview: writes.submitReview,
 
-    // ----- review thread writes (ticket 06) -------------------------------
+    // ----- review thread writes -------------------------------------------
     writeReview: threads.writeReview,
 
-    // ----- honest stubs until their tickets land -------------------------
-
-    findByHead,
-
-    async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
-      return {
-        code: 'failed',
-        message: 'CNB has no writable draft flag (is_wip is read-only); "ready" stays unavailable',
-      }
-    },
-
-    // ----- write actions (ticket 07) -------------------------------------
+    // ----- write actions --------------------------------------------------
     merge: actions.merge,
 
     changeState: actions.changeState,
 
     requestReviews: actions.requestReviews,
 
-    // ---------------------------------------------------------------------
-    // WIRING — later tickets spread their own member objects here. They must
-    // not edit src/api/: the transport is complete.
-    //
-    //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
-    //   ticket 04  readReview
-    //   ticket 06  writeReview — done
-    //   ticket 07  merge, changeState, requestReviews (and keeps markReady unavailable) — done
-    //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
-    //   ticket 11  readDescription, readActivity, reviewerCandidates
-    //
-    // NOTE: the registry dispatches `requestReviews` only when `reviewerCandidates` also exists. Ticket 11
-    // adds that member; until then the action works when called on the provider directly (and in the
-    // verify:actions acceptance) but the registry reports "requests no reviews".
-    // ---------------------------------------------------------------------
+    // ----- head lookup ----------------------------------------------------
+    findByHead,
+
+    // ----- permanently unavailable ----------------------------------------
+    async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
+      return {
+        code: 'failed',
+        message: 'CNB has no writable draft flag (is_wip is read-only); "ready" stays unavailable',
+      }
+    },
   }
 
   return provider

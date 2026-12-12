@@ -81,7 +81,7 @@ export interface SnapshotReaderOptions extends TokenAndTransport {
   readonly maxReviewThreads: number
 }
 
-/** The reads this ticket adds, all keyed by `changeRequestKey`. */
+/** The reads this module adds, all keyed by `changeRequestKey`. */
 export interface SnapshotReader {
   /** Read full snapshots for the batch's refs; one entry per requested key, success or failure. */
   fetch(
@@ -177,7 +177,7 @@ function stateOf(pull: CnbPullSummary): ChangeRequestState {
   return pull.state === 'closed' ? 'closed' : 'open'
 }
 
-/** The state changes CNB accepts from this state and this viewer. See the ticket's deviation note. */
+/** The state changes CNB accepts from this state and this viewer. See SPEC.md's field-mapping decisions. */
 function stateChangesOf(state: ChangeRequestState, canWrite: boolean): readonly ChangeRequestStateChange[] {
   if (!canWrite || state === 'merged') return []
   return [state === 'open' ? 'close' : 'reopen']
@@ -212,7 +212,7 @@ function reviewerEntries(pull: CnbPullSummary, author: string | null): readonly 
   return entries
 }
 
-/** Aggregate review outcome per the ticket: changes requested, else approved, else any pending request. */
+/** Aggregate review outcome per SPEC.md: changes requested, else approved, else any pending request. */
 function reviewDecisionOf(entries: readonly CnbReviewer[]): ReviewDecision {
   const states = entries.map((entry) => entry.review_state?.trim().toLowerCase() ?? '')
   if (states.includes('changes_requested')) return 'changes-requested'

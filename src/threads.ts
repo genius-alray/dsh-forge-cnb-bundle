@@ -58,7 +58,7 @@ export interface ThreadWriterOptions extends WriteDeps {
   readonly maxReviewThreads: number
 }
 
-/** The single member this ticket adds to the provider. */
+/** The single member this module adds to the provider. */
 export interface ThreadWriter {
   /** Reply to a thread or edit a review comment, once, at the head the user saw. */
   writeReview(

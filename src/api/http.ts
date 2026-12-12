@@ -1,8 +1,8 @@
 /**
  * The REST implementation of {@link CnbApi}.
  *
- * One class, every port method. The ticket that introduces the port deliberately implements the whole
- * surface now, so later tickets add provider-level mapping and never edit this file again.
+ * One class, every port method: the transport is the one file that knows HTTP, and the provider modules only
+ * compose it.
  *
  * Transport rules, all verified against `https://api.cnb.cool`:
  *  - `Authorization: Bearer <token>` and `Accept: application/vnd.cnb.api+json`;

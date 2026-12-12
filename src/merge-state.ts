@@ -47,7 +47,7 @@ export interface ActionHandlerOptions {
   readonly resolveToken: (host: string) => Promise<string | undefined>
 }
 
-/** The three actions ticket 07 wires into the provider. */
+/** The three write actions this module provides. */
 export interface ActionHandler {
   /** Merge the head the user confirmed, or refuse with `stale` before writing. */
   merge(

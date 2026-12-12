@@ -41,7 +41,7 @@ export interface DiffReaderOptions extends TokenAndTransport {
   readonly maxFiles: number
 }
 
-/** The reads this ticket adds. */
+/** The reads this module adds. */
 export interface DiffReader {
   /** One unified patch describing `headSha`, or `stale` once the merge request's head moved. */
   diff(ref: ChangeRequestRef, headSha: string, signal: AbortSignal, base?: string): Promise<string | ForgeFailure>

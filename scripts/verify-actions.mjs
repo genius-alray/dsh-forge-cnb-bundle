@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /**
- * npm run verify:actions — ticket 07's destructive acceptance check, on reserved PR #2 only.
+ * npm run verify:actions — the one-shot destructive acceptance check for merge/close/reopen.
+ *
+ * This is a ONE-SHOT script, not a repeatable gate: it merges its reserved merge request #2, and PR #2 is
+ * merged by design (the merge is the step that proves the action). A rerun therefore needs a fresh open merge
+ * request: change the fixed `NUMBER` above or recreate the reserved fixture request.
  *
  * It uses the real `HttpCnbApi` (no fake) and the token `cnb login` wrote to `~/.cnb/token`, drives the provider's
- * three ticket-07 actions against `alray-lab/dsh-lab` merge request #2, and prints the state CNB reports after each
+ * three write actions against `alray-lab/dsh-lab` merge request #2, and prints the state CNB reports after each
  * step:
  *
  *   1. stale guard (non-destructive): merge with a bogus head must answer `stale` and leave the request untouched;
@@ -12,7 +16,7 @@
  *   4. merge (squash): the request must report `is_merged=true` with `closed_at` set.
  *
  * `--live` is required because the close/reopen/merge steps are destructive. The request number is fixed at 2: the
- * reserved ticket-07 anchor. This script never reads or writes merge request #1.
+ * reserved merge/close/reopen fixture request. This script never reads or writes merge request #1.
  *
  * It is deliberately outside `npm test`: it needs the network and a live credential.
  *

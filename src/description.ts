@@ -68,7 +68,7 @@ const VERDICTS: Readonly<Record<string, ReviewVerdict>> = {
 /** Inputs a reader needs from the provider; `index.ts` supplies the same token path readiness uses. */
 export interface DescriptionReaderOptions extends TokenAndTransport {}
 
-/** The reads this ticket adds. */
+/** The reads this module adds. */
 export interface DescriptionReader {
   /** The description, labels, and creation time of one merge request. */
   readDescription(ref: ChangeRequestRef, signal: AbortSignal): Promise<ChangeRequestDescription | ForgeFailure>
@@ -268,7 +268,7 @@ export function createDescriptionReader(options: DescriptionReaderOptions): Desc
         return {
           items: items.slice(-MAX_ACTIVITY_ITEMS),
           truncated: older,
-          // The merge request conversation accepts comments (ticket 05 adds `addComment`); CNB has no lock.
+          // The merge request conversation accepts comments (`addComment` is implemented); CNB has no lock.
           viewerCanComment: true,
         }
       } catch (error) {

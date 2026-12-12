@@ -2,8 +2,8 @@
  * The CNB transport port: the provider's only external seam.
  *
  * Every method names the repository it acts on, takes an `AbortSignal`, and returns decoded JSON as
- * `src/api/types.ts` declares it. There is deliberately no generic `request`: a later ticket that needs
- * a new CNB capability adds a typed method here instead of reaching around the transport.
+ * `src/api/types.ts` declares it. There is deliberately no generic `request`: a new CNB capability adds a
+ * typed method here instead of reaching around the transport.
  *
  * Errors are thrown as {@link CnbApiError} from `failure.ts`; the provider is the only place that turns
  * one into a `ForgeFailure` because read and write paths use different contract vocabularies.
