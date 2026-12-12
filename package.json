@@ -41,6 +41,7 @@
     "verify:activity": "npm run build --silent && node scripts/verify-activity.mjs",
     "verify:diff": "npm run build --silent && node scripts/verify-diff.mjs",
     "verify:review": "npm run build --silent && node scripts/verify-review.mjs",
+    "verify:threads": "npm run build --silent && node scripts/verify-threads.mjs",
     "verify:write": "npm run build --silent && node scripts/verify-write.mjs",
     "verify:actions": "npm run build --silent && node scripts/verify-actions.mjs"
   },
