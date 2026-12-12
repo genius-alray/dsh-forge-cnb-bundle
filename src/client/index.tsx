@@ -3,7 +3,7 @@
  *
  *   - `settings.section` (id `cnb`) puts the page in Settings and lets the Plugins row whose module is this package
  *     claim it, which is what produces the row's **Configure** control;
- *   - `plugins.row.config` keyed `@local/dsh-forge-cnb-bundle#forge-cnb` gives that row its own configuration body.
+ *   - `plugins.row.config` keyed `dsh-forge-cnb-bundle#forge-cnb` gives that row its own configuration body.
  *     Registering both is deliberate: it also suppresses the claimed duplicate on the row page while Settings keeps
  *     its own entry.
  *   - `plugins.bundle.activation` keyed by the bundle's own package name renders the self-dismissing setup card after

@@ -8,7 +8,7 @@
  *                      under a throwaway `DSH_HOME`. The real `~/.dsh` is only read for the side-effect snapshot.
  *   2. install         Build this package and add two layers to the profile: the forge bundle (resolved from the dsh
  *                      installation, so no network) and this package. The package is installed with the offline
- *                      symlink recipe — a `file:` dependency plus `node_modules/@local/...` — because `dsh plugin add`
+ *                      symlink recipe — a `file:` dependency plus a `node_modules/` symlink — because `dsh plugin add`
  *                      through pnpm hits a store-directory lock on this host.
  *   3. compose-check   `--dump-config` must contain the forge bundle's entries and `forge-cnb`.
  *   4. boot            `dsh --profile verify --patch <overlay>` boots the real loader and registry with the

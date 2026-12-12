@@ -2,7 +2,7 @@
  * The CNB write actions: merge, close/reopen, and review requests.
  *
  * These are the only provider members that change anything on the host, so each one is written around what CNB
- * actually guarantees (all verified live against cnb.cool; SPEC.md records the field decisions):
+ * actually guarantees (all verified live against cnb.cool; the notes below record the field decisions):
  *
  * - `PUT /pulls/{n}/merge` has **no expected-sha parameter** — not in the body, not in the query. The head the
  *   user confirmed is therefore checked by reading the merge request immediately before the write. That window

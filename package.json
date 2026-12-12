@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-forge-cnb-bundle",
+  "name": "dsh-forge-cnb-bundle",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "CNB (cnb.cool) change request provider for DeepSeek Harness, read and written over the CNB OpenAPI",
   "icon": "./icon.svg",

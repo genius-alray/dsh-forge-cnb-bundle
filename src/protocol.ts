@@ -19,7 +19,7 @@ export const FORGE_CNB_ENTRY_ID = 'forge-cnb'
 export const SETTINGS_SECTION_ID = 'cnb'
 
 /** Package name; the plugins-page row configuration slot is keyed by `<package>#<row id>`. */
-export const FORGE_CNB_PACKAGE = '@local/dsh-forge-cnb-bundle'
+export const FORGE_CNB_PACKAGE = 'dsh-forge-cnb-bundle'
 
 /** Key for `plugins.row.config`: `<package name>#<row id>` exactly as `rowConfigKey` builds it. */
 export const ROW_CONFIG_KEY = `${FORGE_CNB_PACKAGE}#${FORGE_CNB_ENTRY_ID}`

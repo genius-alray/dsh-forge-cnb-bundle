@@ -1,7 +1,7 @@
 /**
  * Token resolution for the CNB transport.
  *
- * Order, exactly as the SPEC and the GUI seam require:
+ * Order, exactly as the GUI seam requires:
  *
  *   1. the value stored through `ctx.credentials` (the GUI writes the token under the `tokenEnv` ref),
  *   2. the environment variable named by `tokenEnv`,

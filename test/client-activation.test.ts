@@ -71,16 +71,16 @@ describe('openConfiguration', () => {
   it('runs the owner route first, then the optional Plugins navigation', () => {
     const calls: string[] = []
     openConfiguration({
-      packageName: '@local/dsh-forge-cnb-bundle',
+      packageName: 'dsh-forge-cnb-bundle',
       onOpenDetails: () => { calls.push('details') },
       openBundle: name => { calls.push(`bundle:${name}`) },
     })
-    expect(calls).toEqual(['details', 'bundle:@local/dsh-forge-cnb-bundle'])
+    expect(calls).toEqual(['details', 'bundle:dsh-forge-cnb-bundle'])
   })
 
   it('is complete with only the owner route', () => {
     const details = vi.fn()
-    openConfiguration({ packageName: '@local/dsh-forge-cnb-bundle', onOpenDetails: details })
+    openConfiguration({ packageName: 'dsh-forge-cnb-bundle', onOpenDetails: details })
     expect(details).toHaveBeenCalledTimes(1)
   })
 })

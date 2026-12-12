@@ -177,7 +177,7 @@ function stateOf(pull: CnbPullSummary): ChangeRequestState {
   return pull.state === 'closed' ? 'closed' : 'open'
 }
 
-/** The state changes CNB accepts from this state and this viewer. See SPEC.md's field-mapping decisions. */
+/** The state changes CNB accepts from this state and this viewer. See README's capability table. */
 function stateChangesOf(state: ChangeRequestState, canWrite: boolean): readonly ChangeRequestStateChange[] {
   if (!canWrite || state === 'merged') return []
   return [state === 'open' ? 'close' : 'reopen']
@@ -212,7 +212,7 @@ function reviewerEntries(pull: CnbPullSummary, author: string | null): readonly 
   return entries
 }
 
-/** Aggregate review outcome per SPEC.md: changes requested, else approved, else any pending request. */
+/** Aggregate review outcome: changes requested, else approved, else any pending request. */
 function reviewDecisionOf(entries: readonly CnbReviewer[]): ReviewDecision {
   const states = entries.map((entry) => entry.review_state?.trim().toLowerCase() ?? '')
   if (states.includes('changes_requested')) return 'changes-requested'

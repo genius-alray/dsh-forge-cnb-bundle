@@ -2,4 +2,4 @@
 # The package itself is the provider plugin, so the patch inserts the package.
 - insert:
     - id: forge-cnb
-      name: '@local/dsh-forge-cnb-bundle'
+      name: 'dsh-forge-cnb-bundle'

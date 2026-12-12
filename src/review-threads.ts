@@ -13,7 +13,7 @@
  *   vanishing. A comment without its parent is still a thread, and the snapshot counts it as one.
  * - Threads keep host root order, and a thread's comments are ordered oldest first inside it.
  * - `resolved` is always false and `viewerCanResolve` false: CNB has no resolve field or endpoint. A button
- *   that cannot work must not exist (SPEC user story 15).
+ *   that cannot work must not exist.
  * - Anchors: `original` uses the comment's own `commit_hash`/lines; `current` exists only when that commit is
  *   the read head. A file thread (`subject_type: "file"`) has no line anchor at all, as the contract
  *   specifies, even though CNB records its lines as zero. An orphan reply that becomes a thread root has no

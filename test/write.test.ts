@@ -57,7 +57,7 @@ describe('addComment', () => {
   })
 
   it('reports a 403 as failed with cnb\'s own text, and never retries', async () => {
-    // SPEC:100 — a write 403 is a capability refusal, not a rejected credential; only 401 is unauthenticated.
+    // A write 403 is a capability refusal, not a rejected credential; only 401 is unauthenticated.
     const errmsg = 'Forbidden: you cannot comment on this merge request'
     const api = new FakeCnbApi({
       handlers: {

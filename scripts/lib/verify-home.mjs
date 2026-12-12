@@ -17,7 +17,7 @@ export const STAGES = Object.freeze(['create-profile', 'install', 'compose-check
 export const FORGE_BUNDLE = '@deepseek-ai/dsh-experimental-forge-bundle'
 
 /** This package, installed into the throwaway profile through the offline symlink recipe. */
-export const LOCAL_PACKAGE = '@local/dsh-forge-cnb-bundle'
+export const LOCAL_PACKAGE = 'dsh-forge-cnb-bundle'
 
 /**
  * The lines `--dump-config` must contain. The two `# ==` headers prove both layers composed; the entry ids prove the
@@ -64,7 +64,7 @@ export function success(stage, message = '') {
  * Add the forge bundle layer and this package to a fresh profile manifest.
  *
  * Both `dsh.profile.bundles` entries are required: the bundle's layer and the package's own patch only compose when the
- * names are listed. The `file:` dependency plus a `node_modules/@local` symlink is the offline install, because the
+ * names are listed. The `file:` dependency plus a `node_modules/` symlink is the offline install, because the
  * pnpm tarball path keeps a store lock on this host.
  *
  * @param {ProfileManifest} manifest parsed profile `package.json`

@@ -6,7 +6,7 @@
  *
  * - A description's private images are left unmapped. CNB serves them only with the web session, and the
  *   provider has no way to mint an unauthenticated address, so `images` is empty and `imagesExpireAt` null
- *   instead of pointing a browser at an address that will answer 401 (an explicit SPEC decision).
+ *   instead of pointing a browser at an address that will answer 401 (a deliberate decision).
  * - The single merge request object carries neither `created_at` nor `updated_at`; `readDescription` therefore
  *   also reads the batch item, which does, and refuses to invent a time the host did not report.
  * - The activity timeline is assembled from three recorded sources only: conversation comments, published

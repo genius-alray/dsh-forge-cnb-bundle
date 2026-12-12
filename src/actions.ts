@@ -136,7 +136,7 @@ export interface WriteFailure<C extends 'unauthenticated' | 'failed'> {
  * - 401: the credential was rejected. `credentials` names the code to report, because `addComment` uses
  *   `ForgeActionFailure` (which has `unauthenticated`) while `submitReview` uses `ForgeReviewResult` (which
  *   does not).
- * - 403 on a write is a capability refusal, not a rejected credential: SPEC:100 requires the server's own
+ * - 403 on a write is a capability refusal, not a rejected credential: the contract requires the server's own
  *   text preserved under `failed`, so 403 never becomes `unauthenticated` here.
  * - Any other 4xx (except 408): the host read the request and refused it, so nothing was written — `failed`.
  * - 5xx, 408/504, an unparsable 2xx body, or a transport failure with no status: the request may have reached the

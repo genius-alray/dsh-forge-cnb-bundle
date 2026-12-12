@@ -3,7 +3,6 @@
 CNB（cnb.cool）的 DeepSeek Harness forge provider。它把 cnb 的 REST OpenAPI 适配成 DSH 的
 `ForgeProvider` 契约，让会话面板能读取、评审并合并 cnb 上的合并请求。
 
-- 设计决策与范围：[SPEC.md](./SPEC.md)
 - 真实机器验收脚本：见下文「验证脚本」
 
 ## 状态
@@ -51,7 +50,7 @@ provider 已完整交付，不是分期骨架：
 
 `setAutoMerge`、`viewedFiles`、`setViewed`、`rerunChecks`、`updateBranch`；未配置 `watchRepos` 时不声明
 `viewer`/`listForViewer`/`countForViewer`。pending 评审、线程 resolve、draft 切换、closing issues 关联、
-issue 本身也在 SPEC 的 Out of Scope 里。
+以及 issue 本身，都不在 provider 的范围内。
 
 ## 结构
 
@@ -69,7 +68,7 @@ issue 本身也在 SPEC 的 Out of Scope 里。
 
 - **合并的读→写窗口**：cnb 的 merge 路由没有 expected-sha，provider 只能先读 head 再 PUT；两步之间的 push
   仍会被合入。这个窗口无法关闭，文档如实记录，代码不假装能关闭它。
-- **U+200B 评审正文**（SPEC 唯一无法字面实现的点）：契约的 `kind:'comment'` 没有评审摘要，但 cnb 拒绝空/
+- **U+200B 评审正文**（唯一无法字面实现的点）：契约的 `kind:'comment'` 没有评审摘要，但 cnb 拒绝空/
   纯空白正文（`400 errcode 2000088 "pull review body is mandatory"`，实测）。provider 发送一个零宽空格
   `U+200B`，评审页渲染为空白；`write.ts` 的注释保留这条实测依据。若 cnb 将来接受空正文，应改回 `''`。
 - **面板空状态的「去配置」文案**（story 31）：面板的空状态文案是固定的，且不声明 `viewer` 的 provider 不会
@@ -101,7 +100,7 @@ issue 本身也在 SPEC 的 Out of Scope 里。
 
 脚本都在 `scripts/verify-*.mjs`，默认在 `npm test` 之外（需要网络与 `~/.cnb/token` 里的真实凭据）。
 其中带写操作的两个默认 dry-run，只有 `--live` 才写入。真实机器脚本是本仓库的**保留资产**：每个交付切片
-都要求一层真机验证，SPEC 的 Testing Decisions 写于这套脚本之前，因此这是对 SPEC 的有意补充，不删。
+都要求一层真机验证，离线单测通过不算交付完成。
 
 | 命令 | 证明什么 | 是否写入 |
 | --- | --- | --- |
@@ -121,8 +120,7 @@ issue 本身也在 SPEC 的 Out of Scope 里。
 （`test/support/fake-cnb-api.ts`）装配 provider，断言快照字段、`ForgeFailure.code`、评审写结果、merge/
 close 的成功与 `stale` 判定。`test/fixtures/` 是真实 cnb 响应，录制后不再手改。
 
-**额外的测试接缝（有意保留的例外）**：SPEC 的 Testing Decisions 只约定 `CnbApi` 一个接缝，但以下两处是
-有意保留的：
+**额外的测试接缝（有意保留的例外）**：测试只约定 `CnbApi` 一个接缝，但以下两处是有意保留的：
 
 - `test/http.test.ts` 直接测传输层（分页游标、超时、大小守卫、真实 `Response` 解析）——这些是 `CnbApi` 之下
   的 Host 行为，没有第二个生产消费者能观察到；
@@ -138,4 +136,4 @@ close 的成功与 `stale` 判定。`test/fixtures/` 是真实 cnb 响应，录�
 `maxFiles`、`maxViewerItems`。`hosts` 与 `watchRepos` 是 `.volatile()`：既进 GUI 表单，改动也只触发热替换
 而不是整个插件 remount。
 
-具体字段映射依据见 [SPEC.md](./SPEC.md) 的「字段映射细则」；真机录制的请求/响应保存在 `test/fixtures/`。
+字段映射以真机录制的请求/响应为准，它们保存在 `test/fixtures/`；对应关系见上文「能力对照」。
