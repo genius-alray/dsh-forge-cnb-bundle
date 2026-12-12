@@ -7,3 +7,4 @@ coverage/
 .pnpm-store/
 .worktrees/
 .scratch/cnb-forge-provider/research/
+.scratch/cnb-forge-provider/evidence/
