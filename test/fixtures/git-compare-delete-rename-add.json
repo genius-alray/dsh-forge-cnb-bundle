@@ -1,0 +1,211 @@
+{
+  "base_commit": {
+    "sha": "b79caaffceb229ae5487e8f1d550386a37c29d5f",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "message": "feat: seed files for write probe\n",
+      "tree": {
+        "sha": "a078f6c5ec25cbd32c2958d65699bd91538f2168"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzfagAKCRCdOK4wAyAN\n710rAQDZGNUkbh8nnTVIZBzNzHIL4CwOGA9AFc2owjP5kvKS9wD+LGf9aM5BIg7a\nqmK1KWBFXJlXrb5qP7Yaa9ilUxIzKw0=\n=RwX0\n-----END PGP SIGNATURE-----",
+        "payload": "tree a078f6c5ec25cbd32c2958d65699bd91538f2168\nparent 0da1ecd21f27cda93a53c725ae4133d1d2300745\nauthor alray <scrubbed@example.invalid> 1797054314 +0800\ncommitter alray <scrubbed@example.invalid> 1797054314 +0800\n\nfeat: seed files for write probe\n",
+        "verified_at": "2026-12-12T13:45:26+08:00"
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745"
+      }
+    ]
+  },
+  "merge_base_commit": {
+    "sha": "b79caaffceb229ae5487e8f1d550386a37c29d5f",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "message": "feat: seed files for write probe\n",
+      "tree": {
+        "sha": "a078f6c5ec25cbd32c2958d65699bd91538f2168"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzfagAKCRCdOK4wAyAN\n710rAQDZGNUkbh8nnTVIZBzNzHIL4CwOGA9AFc2owjP5kvKS9wD+LGf9aM5BIg7a\nqmK1KWBFXJlXrb5qP7Yaa9ilUxIzKw0=\n=RwX0\n-----END PGP SIGNATURE-----",
+        "payload": "tree a078f6c5ec25cbd32c2958d65699bd91538f2168\nparent 0da1ecd21f27cda93a53c725ae4133d1d2300745\nauthor alray <scrubbed@example.invalid> 1797054314 +0800\ncommitter alray <scrubbed@example.invalid> 1797054314 +0800\n\nfeat: seed files for write probe\n",
+        "verified_at": "2026-12-12T13:45:26+08:00"
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745"
+      }
+    ]
+  },
+  "head_commit": {
+    "sha": "74f533af63d089d97b36c7f5c1e035d8579200df",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:45:14+08:00"
+      },
+      "message": "refactor: rename data.txt, drop gone.txt, add binary\n",
+      "tree": {
+        "sha": "533cee45578b0b7a0569a7c878235ef584371c3b"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzfagAKCRCdOK4wAyAN\n76e6APwL0XMo2/lxIapt5Ww7t8LDfrbsMoMTBH3RvC2v1ghN3wEAxBnRbOmkdUpt\nsP4rfqiLahGqBiV2q9iXGNaW6fzjYQ4=\n=+1a1\n-----END PGP SIGNATURE-----",
+        "payload": "tree 533cee45578b0b7a0569a7c878235ef584371c3b\nparent b79caaffceb229ae5487e8f1d550386a37c29d5f\nauthor alray <scrubbed@example.invalid> 1797054314 +0800\ncommitter alray <scrubbed@example.invalid> 1797054314 +0800\n\nrefactor: rename data.txt, drop gone.txt, add binary\n",
+        "verified_at": "2026-12-12T13:45:26+08:00"
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "b79caaffceb229ae5487e8f1d550386a37c29d5f"
+      }
+    ]
+  },
+  "commits": [
+    {
+      "sha": "74f533af63d089d97b36c7f5c1e035d8579200df",
+      "commit": {
+        "author": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:45:14+08:00"
+        },
+        "committer": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:45:14+08:00"
+        },
+        "message": "refactor: rename data.txt, drop gone.txt, add binary\n",
+        "tree": {
+          "sha": "533cee45578b0b7a0569a7c878235ef584371c3b"
+        },
+        "comment_count": 0,
+        "verification": {
+          "verified": true,
+          "reason": "valid",
+          "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSOQqU8wCWvH1ZVTb6dOK4wAyAN7wUCaxzfagAKCRCdOK4wAyAN\n76e6APwL0XMo2/lxIapt5Ww7t8LDfrbsMoMTBH3RvC2v1ghN3wEAxBnRbOmkdUpt\nsP4rfqiLahGqBiV2q9iXGNaW6fzjYQ4=\n=+1a1\n-----END PGP SIGNATURE-----",
+          "payload": "tree 533cee45578b0b7a0569a7c878235ef584371c3b\nparent b79caaffceb229ae5487e8f1d550386a37c29d5f\nauthor alray <scrubbed@example.invalid> 1797054314 +0800\ncommitter alray <scrubbed@example.invalid> 1797054314 +0800\n\nrefactor: rename data.txt, drop gone.txt, add binary\n",
+          "verified_at": "2026-12-12T13:45:26+08:00"
+        }
+      },
+      "author": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "committer": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "parents": [
+        {
+          "sha": "b79caaffceb229ae5487e8f1d550386a37c29d5f"
+        }
+      ]
+    }
+  ],
+  "total_commits": 1,
+  "files": [
+    {
+      "path": "docs/logo.bin",
+      "name": "logo.bin",
+      "mode": "100644",
+      "status": "add",
+      "additions": 0,
+      "deletions": 0,
+      "patch": ""
+    },
+    {
+      "path": "src/gone.txt",
+      "name": "gone.txt",
+      "mode": "0",
+      "status": "delete",
+      "additions": 0,
+      "deletions": 1,
+      "patch": "@@ -1 +0,0 @@\n-remove me\n"
+    },
+    {
+      "path": "src/renamed.txt",
+      "name": "renamed.txt",
+      "mode": "100644",
+      "status": "rename",
+      "additions": 0,
+      "deletions": 0,
+      "patch": "",
+      "previous_filename": "src/data.txt"
+    }
+  ]
+}

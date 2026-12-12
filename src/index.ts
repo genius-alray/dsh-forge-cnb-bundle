@@ -133,6 +133,7 @@ export function apply(ctx: Context, config: Config): void {
       maxReviewThreads: resolved.maxReviewThreads,
       watchRepos: resolved.watchRepos.get(),
       maxViewerItems: resolved.maxViewerItems,
+      maxFiles: resolved.maxFiles,
       credentials,
     }
     return createProvider(deps)

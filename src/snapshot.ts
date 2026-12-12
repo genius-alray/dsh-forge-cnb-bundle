@@ -316,8 +316,13 @@ function canWriteOf(level: CnbAccessLevel | undefined): boolean {
   return name !== undefined && WRITE_ACCESS_LEVELS.has(name)
 }
 
-/** A root review comment starts a thread; a reply names the comment it answers. */
-function isThreadRoot(comment: CnbReviewComment): boolean {
+/**
+ * A root review comment starts a thread; a reply names the comment it answers.
+ *
+ * Shared with `review.ts`, which groups roots and replies into the contract's threads: CNB's one root rule
+ * must not be spelled twice and drift.
+ */
+export function isThreadRoot(comment: CnbReviewComment): boolean {
   const parent = comment.reply_to_comment_id?.trim()
   return parent === undefined || parent.length === 0 || parent === '0'
 }
