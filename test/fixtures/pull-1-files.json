@@ -1,0 +1,24 @@
+[
+  {
+    "sha": "7a28df3c975fa62270a452251c4e0b24d685c4ba",
+    "filename": "a.txt",
+    "status": "add",
+    "additions": 4,
+    "deletions": 0,
+    "blob_url": "https://cnb.cool/alray-lab/dsh-lab/-/blob/b7fe22b261993a2c02c0529f496f9895c86ec246/src/a.txt",
+    "raw_url": "https://cnb.cool/alray-lab/dsh-lab/-/git/raw/b7fe22b261993a2c02c0529f496f9895c86ec246/src/a.txt",
+    "contents_url": "https://api.cnb.cool/alray-lab/dsh-lab/-/git/contents/src/a.txt?ref=b7fe22b261993a2c02c0529f496f9895c86ec246",
+    "patch": "@@ -0,0 +1,4 @@\n+alpha\n+beta\n+gamma\n+delta\n"
+  },
+  {
+    "sha": "814f4a422927b82f5f8a43f8fab6d3839e3983f2",
+    "filename": "b.txt",
+    "status": "add",
+    "additions": 2,
+    "deletions": 0,
+    "blob_url": "https://cnb.cool/alray-lab/dsh-lab/-/blob/b7fe22b261993a2c02c0529f496f9895c86ec246/src/b.txt",
+    "raw_url": "https://cnb.cool/alray-lab/dsh-lab/-/git/raw/b7fe22b261993a2c02c0529f496f9895c86ec246/src/b.txt",
+    "contents_url": "https://api.cnb.cool/alray-lab/dsh-lab/-/git/contents/src/b.txt?ref=b7fe22b261993a2c02c0529f496f9895c86ec246",
+    "patch": "@@ -0,0 +1,2 @@\n+one\n+two\n"
+  }
+]

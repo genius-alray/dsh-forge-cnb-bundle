@@ -32,7 +32,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs"
+    "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs",
+    "verify:snapshot": "npm run build --silent && node scripts/verify-snapshot.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",

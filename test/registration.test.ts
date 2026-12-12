@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import ForgeService, {
-  changeRequestKey,
   type ChangeRequestRef,
   type ForgeProvider,
 } from '@deepseek-ai/dsh-experimental-forge'
@@ -49,19 +48,26 @@ describe('provider metadata', () => {
     expect(provider.snapshotBatchSize).toBe(4)
     expect(provider.briefBatchSize).toBe(8)
   })
+
+  it('declares the default batch sizes and the ticket 02 reads even when a caller omits the sizes', () => {
+    const provider = createProvider({
+      hosts: ['cnb.cool'],
+      tokenEnv: 'CNB_TOKEN',
+      apiEndpoint: 'https://api.cnb.cool',
+      fetchTimeoutMs: 1_000,
+      resolveToken: async () => 'token',
+      createApi: () => new FakeCnbApi(),
+    })
+
+    // An omitted size is not the same as "no batching": the registry would put the whole due set in one call.
+    expect(provider.snapshotBatchSize).toBe(4)
+    expect(provider.briefBatchSize).toBe(8)
+    expect(provider.fetchBriefs).toBeTypeOf('function')
+    expect(provider.fetchChecks).toBeTypeOf('function')
+  })
 })
 
 describe('honest stubs', () => {
-  it('returns one unavailable failure per requested key from fetch, naming ticket 02', async () => {
-    const provider = providerOn()
-    const results = await provider.fetch([ref], signal())
-
-    expect(results.size).toBe(1)
-    const failure = results.get(changeRequestKey(ref))
-    expect(failure).toMatchObject({ code: 'unavailable' })
-    expect((failure as { message: string }).message).toContain('ticket 02')
-  })
-
   it('returns failed (not unsupported) from markReady, naming ticket 07', async () => {
     const provider = providerOn()
     const failure = await provider.markReady(ref, signal())

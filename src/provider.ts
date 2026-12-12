@@ -9,15 +9,12 @@
  */
 
 import type {
-  ChangeRequestKey,
   ChangeRequestRef,
-  ChangeRequestSnapshot,
   ForgeActionFailure,
   ForgeFailure,
   ForgeProvider,
   ForgeRepository,
 } from '@deepseek-ai/dsh-experimental-forge'
-import { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
 
 import type { CnbApi } from './api/port.js'
 import { createHttpCnbApi } from './api/http.js'
@@ -32,6 +29,7 @@ import {
   repositorySlug,
 } from './identity.js'
 import { probeReadiness } from './readiness.js'
+import { createSnapshotReader } from './snapshot.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -41,12 +39,14 @@ export interface ProviderDeps {
   readonly tokenEnv: string
   /** CNB OpenAPI base URL. */
   readonly apiEndpoint: string
-  /** Deadline for one transport request. */
+  /** Deadline for one transport request; keep it strictly below the registry's own fetch deadline. */
   readonly fetchTimeoutMs: number
   /** Poll batching the registry may use once `fetch` exists; declared now so it is validated on registration. */
   readonly snapshotBatchSize?: number
   /** The same bound for briefs. */
   readonly briefBatchSize?: number
+  /** Most review comments one snapshot reads while counting review threads. */
+  readonly maxReviewThreads?: number
   /** Environment for token resolution; defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>
   /** Home directory for `~/.cnb/token`; defaults to the OS home. */
@@ -121,13 +121,25 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     fetchTimeoutMs: deps.fetchTimeoutMs,
   }))
 
+  // The reader owns every read behind `fetch`/`fetchBriefs`/`fetchChecks`: one `pull-in-batch` per
+  // repository, one repository-level access/settings read per repository per call, and the bounded thread
+  // count. It resolves tokens through the same path readiness uses, so a fetch after a successful probe does
+  // not repeat the credential lookup logic (though it does resolve the token again).
+  const snapshots = createSnapshotReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+    maxReviewThreads: deps.maxReviewThreads ?? 500,
+  })
+
   const provider: ForgeProvider = {
     forge: 'cnb',
     hosts,
     label: 'CNB',
     changeRequestNoun: 'merge-request',
-    ...(deps.snapshotBatchSize === undefined ? {} : { snapshotBatchSize: deps.snapshotBatchSize }),
-    ...(deps.briefBatchSize === undefined ? {} : { briefBatchSize: deps.briefBatchSize }),
+    // The registry batches by these; the configured defaults (4 and 8) are the honest declaration even when
+    // a caller omits them, because an omitted size would put the whole due set into one call.
+    snapshotBatchSize: deps.snapshotBatchSize ?? 4,
+    briefBatchSize: deps.briefBatchSize ?? 8,
 
     // ----- identity ------------------------------------------------------
     repositoryFromRemote(url: string): ForgeRepository | undefined {
@@ -174,17 +186,14 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
       return fileUrl(ref.repository, commit, path)
     },
 
+    // ----- merge request reads (ticket 02) -------------------------------
+    fetch: snapshots.fetch,
+
+    fetchBriefs: snapshots.fetchBriefs,
+
+    fetchChecks: snapshots.fetchChecks,
+
     // ----- honest stubs until their tickets land -------------------------
-    async fetch(
-      refs: readonly ChangeRequestRef[],
-      _signal: AbortSignal,
-    ): Promise<ReadonlyMap<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>> {
-      const results = new Map<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>()
-      for (const ref of refs) {
-        results.set(changeRequestKey(ref), notYet('fetch (merge request snapshot)', 'ticket 02 provides it'))
-      }
-      return results
-    },
 
     async findByHead(
       repository: ForgeRepository,
