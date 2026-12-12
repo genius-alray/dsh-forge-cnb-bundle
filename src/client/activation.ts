@@ -40,7 +40,7 @@ export interface ConfigurationNavigation {
  * @param tokenConfigured - the credential badge's `configured` fact, or undefined while unknown.
  * @returns true only when a known fact proves the setup is incomplete.
  */
-export function needsSetup(
+function needsSetup(
   watchRepos: readonly string[] | undefined,
   tokenConfigured: boolean | undefined,
 ): boolean {

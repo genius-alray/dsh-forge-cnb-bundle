@@ -4,41 +4,40 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   activationPlan,
-  needsSetup,
   openConfiguration,
 } from '../src/client/activation.ts'
 import { ACTIVATION_KEY } from '../src/protocol.ts'
 
 const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string }
 
-describe('needsSetup', () => {
+describe('activationPlan: the setup verdict', () => {
   it('asks for setup when neither repositories nor a token are configured', () => {
-    expect(needsSetup([], false)).toBe(true)
+    expect(activationPlan([], false)).toBe('setup')
   })
 
   it('asks for setup when repositories are configured but the token is missing', () => {
-    expect(needsSetup(['alray-lab/dsh-lab'], false)).toBe(true)
+    expect(activationPlan(['alray-lab/dsh-lab'], false)).toBe('setup')
   })
 
   it('asks for setup when the token is configured but no repository is watched', () => {
-    expect(needsSetup([], true)).toBe(true)
+    expect(activationPlan([], true)).toBe('setup')
   })
 
   it('is satisfied when repositories are watched and the token is configured', () => {
-    expect(needsSetup(['alray-lab/dsh-lab'], true)).toBe(false)
+    expect(activationPlan(['alray-lab/dsh-lab'], true)).toBe('configured')
   })
 
   it('never claims a setup need from an answer that has not arrived yet', () => {
     // Unknown values are not evidence: a configured install must not show the card while loading.
-    expect(needsSetup(undefined, undefined)).toBe(false)
-    expect(needsSetup(['alray-lab/dsh-lab'], undefined)).toBe(false)
-    expect(needsSetup(undefined, true)).toBe(false)
+    expect(activationPlan(undefined, undefined)).toBe('wait')
+    expect(activationPlan(['alray-lab/dsh-lab'], undefined)).toBe('wait')
+    expect(activationPlan(undefined, true)).toBe('wait')
   })
 
   it('accepts an empty watch list as a definite setup need before the token answer arrives', () => {
     // The empty list alone proves the setup is incomplete, so waiting for the token would only delay a true card.
-    expect(needsSetup([], undefined)).toBe(true)
-    expect(needsSetup(undefined, false)).toBe(true)
+    expect(activationPlan([], undefined)).toBe('setup')
+    expect(activationPlan(undefined, false)).toBe('setup')
   })
 })
 

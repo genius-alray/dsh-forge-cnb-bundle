@@ -103,7 +103,7 @@ function viewerPartialOf(failure: ViewerReadFailure): ViewerPartialView {
  * @param payload - raw RPC payload.
  * @returns the decoded request, or undefined when it is not one.
  */
-export function decodeStatusPayload(payload: unknown): DecodedPayload | undefined {
+function decodeStatusPayload(payload: unknown): DecodedPayload | undefined {
   if (payload === undefined || payload === null) return {}
   if (!isRecord(payload)) return undefined
   const repos = payload.repos
