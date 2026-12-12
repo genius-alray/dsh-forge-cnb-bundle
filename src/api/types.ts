@@ -245,6 +245,17 @@ export interface CnbContent {
   readonly content?: string
 }
 
+/**
+ * The decoded file body the transport returns.
+ *
+ * `type` is CNB's own word (`blob` for a file, `dir` for a directory), kept so the provider can tell an empty
+ * file from a directory: both arrive with an empty `text`, and only the type distinguishes them.
+ */
+export interface CnbFileContent {
+  readonly type: string
+  readonly text: string
+}
+
 /** One conversation comment, `GET`/`POST /{repo}/-/pulls/{number}/comments`. */
 export interface CnbConversationComment {
   readonly id: string

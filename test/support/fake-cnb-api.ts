@@ -27,6 +27,7 @@ import type {
   CnbCommitStatus,
   CnbCompare,
   CnbConversationComment,
+  CnbFileContent,
   CnbGitHead,
   CnbMember,
   CnbMemberAccessLevel,
@@ -266,7 +267,7 @@ export class FakeCnbApi implements CnbApi {
     )
   }
 
-  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<string> {
+  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<CnbFileContent> {
     return this.value('contents', `GET ${slugPath(slug)}/-/git/contents/${path}?ref=${ref}`, signal, slug, path, ref)
   }
 

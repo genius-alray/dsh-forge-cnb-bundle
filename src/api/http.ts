@@ -29,6 +29,7 @@ import type {
   CnbCompare,
   CnbContent,
   CnbConversationComment,
+  CnbFileContent,
   CnbGitHead,
   CnbMember,
   CnbMemberAccessLevel,
@@ -374,16 +375,19 @@ export class HttpCnbApi implements CnbApi {
     )).data
   }
 
-  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`, base64-decoded. */
-  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<string> {
+  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`, base64-decoded, keeping CNB's entry type. */
+  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<CnbFileContent> {
     const params = new URLSearchParams({ ref })
     const { data } = await this.request<CnbContent>(
       'GET',
       `${repoPath(slug)}/-/git/contents/${pathOperand(path)}?${params.toString()}`,
       { signal },
     )
-    if (data.encoding === 'base64') return Buffer.from(data.content ?? '', 'base64').toString('utf8')
-    return data.content ?? ''
+    const text = data.encoding === 'base64'
+      ? Buffer.from(data.content ?? '', 'base64').toString('utf8')
+      : data.content ?? ''
+    // `type` is CNB's word for the entry; the provider uses it to tell an empty blob from a directory.
+    return { type: (data.type ?? '').trim().toLowerCase(), text }
   }
 
   /** `GET /{repo}/-/pulls/{number}/comments`. */

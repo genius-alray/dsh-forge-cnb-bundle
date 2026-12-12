@@ -17,6 +17,7 @@ import type {
   CnbCommitStatus,
   CnbCompare,
   CnbConversationComment,
+  CnbFileContent,
   CnbGitHead,
   CnbMember,
   CnbMemberAccessLevel,
@@ -98,8 +99,8 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<readonly CnbCommitStatus[]>
 
-  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`: the file text, base64-decoded by the transport. */
-  contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<string>
+  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`: CNB's entry type plus the base64-decoded text. */
+  contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<CnbFileContent>
 
   /** `GET /{repo}/-/pulls/{number}/comments`: conversation comments. */
   conversationComments(

@@ -391,7 +391,10 @@ describe('fileText', () => {
     // value, keyed by the exact path and commit the provider must ask for.
     const api = new FakeCnbApi({
       routes: {
-        [`GET /alray-lab/dsh-lab/-/git/contents/${readme.path}?ref=${readme.ref}`]: readme.text,
+        [`GET /alray-lab/dsh-lab/-/git/contents/${readme.path}?ref=${readme.ref}`]: {
+          type: 'blob',
+          text: readme.text,
+        },
       },
     })
     const provider = providerWith(api)
@@ -399,8 +402,15 @@ describe('fileText', () => {
     await expect(provider.fileText(REF, HEAD, readme.path, signal())).resolves.toBe(readme.text)
   })
 
-  it('fails honestly on an empty body instead of returning a half string', async () => {
-    const api = new FakeCnbApi({ handlers: { contents: async () => '' } })
+  it('returns an empty string for a legitimate empty blob', async () => {
+    // An empty blob is a real file with no bytes; returning not-found would hide it.
+    const api = new FakeCnbApi({ handlers: { contents: async () => ({ type: 'blob', text: '' }) } })
+
+    await expect(providerWith(api).fileText(REF, HEAD, 'src/empty.txt', signal())).resolves.toBe('')
+  })
+
+  it('fails honestly on a directory instead of returning a half string', async () => {
+    const api = new FakeCnbApi({ handlers: { contents: async () => ({ type: 'dir', text: '' }) } })
     const provider = providerWith(api)
 
     const failure = expectFailure(await provider.fileText(REF, HEAD, 'docs', signal()))

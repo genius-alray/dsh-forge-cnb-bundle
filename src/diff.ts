@@ -313,20 +313,21 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
       const api = await apiFor(host)
       if (isFailure(api)) return api
 
-      let text: string
+      let content: { readonly type: string; readonly text: string }
       try {
         // The transport base64-decodes the recorded body; this read never re-decodes it.
-        text = await api.contents(slug, path, commit, signal)
+        content = await api.contents(slug, path, commit, signal)
       } catch (error) {
         rethrowIfAborted(signal)
         return asForgeFailure(error)
       }
-      if (text.length > 0) return text
-      // CNB answers a directory with a `dir` body that carries no content, and an empty file with an empty
-      // `blob`; both arrive here as "". A half string would read as an empty file, so say what happened.
+      // An empty blob is a legitimate empty file and must read as "". CNB answers a directory with a `dir`
+      // body that also carries no content, so the entry type — not the text length — decides.
+      if (content.type === 'blob') return content.text
       return {
         code: 'not-found',
-        message: `CNB returned no text for ${path} at ${commit} in ${slug}; it is a directory or an empty file`,
+        message: `CNB returned a ${JSON.stringify(content.type || 'non-blob')} entry for ${path} at ${commit} `
+          + `in ${slug}, not a file`,
       }
     },
 

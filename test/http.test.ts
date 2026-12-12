@@ -70,8 +70,20 @@ describe('HTTP transport', () => {
     })])
 
     await expect(client(fetchImpl).contents(SLUG, 'docs/README.md', 'b7fe22b2', signal()))
-      .resolves.toBe(text)
+      .resolves.toEqual({ type: 'blob', text })
     expect(seen[0]?.url).toBe(`https://api.cnb.cool/${SLUG}/-/git/contents/docs/README.md?ref=b7fe22b2`)
+  })
+
+  it('keeps a directory body distinguishable from an empty file', async () => {
+    const { fetchImpl } = fetchQueue([() => response({
+      type: 'dir',
+      path: 'docs',
+      encoding: 'base64',
+      content: '',
+    })])
+
+    await expect(client(fetchImpl).contents(SLUG, 'docs', 'b7fe22b2', signal()))
+      .resolves.toEqual({ type: 'dir', text: '' })
   })
 
   it('follows x-cnb-page / x-cnb-total across pages and reports no truncation when the total is reached', async () => {
