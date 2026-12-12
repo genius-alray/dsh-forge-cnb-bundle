@@ -22,19 +22,18 @@ import { createActionHandler } from './merge-state.js'
 import type { CredentialsServiceLike } from './credentials.js'
 import { resolveCnbToken } from './credentials.js'
 import { createDescriptionReader } from './description.js'
+import { createDiffReader } from './diff.js'
 import {
-  branchName,
   changeRequestFromUrl,
   changeRequestUrl,
   fileUrl,
   repositoryFromRemote,
-  repositorySlug,
 } from './identity.js'
 import { probeReadiness } from './readiness.js'
 import { createReviewReader } from './review.js'
 import { createSnapshotReader } from './snapshot.js'
-import { createDiffReader } from './diff.js'
 import { createWriteReader } from './write.js'
+import { createHeadFinder, createViewerReader } from './viewer.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -52,6 +51,12 @@ export interface ProviderDeps {
   readonly briefBatchSize?: number
   /** Most review comments one snapshot reads while counting review threads. */
   readonly maxReviewThreads?: number
+  /** Repository slugs the viewer lists span; empty declares no viewer capability. */
+  readonly watchRepos?: readonly string[]
+  /** Most merge requests one viewer list read returns. */
+  readonly maxViewerItems?: number
+  /** Where partial viewer reads report their failures; defaults to `console.warn`. */
+  readonly log?: (message: string) => void
   /** Most changed files one diff read assembles. */
   readonly maxFiles?: number
   /** Environment for token resolution; defaults to `process.env`. */
@@ -122,6 +127,20 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     maxReviewThreads: deps.maxReviewThreads ?? 500,
   })
 
+  // Re-derived on every build: `watchRepos` is volatile, and a replacement provider must gain or lose the
+  // whole viewer capability with it, never keep a stale list of watched repositories.
+  const viewer = createViewerReader({
+    hosts,
+    watchRepos: deps.watchRepos ?? [],
+    maxViewerItems: deps.maxViewerItems ?? 50,
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+    log: deps.log ?? ((message: string) => console.warn(message)),
+  })
+
+  // `findByHead` is independent of `watchRepos`: it answers questions about one repository the caller names.
+  const findByHead = createHeadFinder({ hosts, apiForToken: apiFor, resolveToken: resolveTokenFor })
+
   // Description, activity, and reviewer candidates share the same token and transport path as the snapshot
   // reader, so a panel read after a successful probe resolves credentials the same way.
   const descriptions = createDescriptionReader({
@@ -169,6 +188,17 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     // a caller omits them, because an omitted size would put the whole due set into one call.
     snapshotBatchSize: deps.snapshotBatchSize ?? 4,
     briefBatchSize: deps.briefBatchSize ?? 8,
+
+    // ----- viewer lists (ticket 08) --------------------------------------
+    // All three members or none: the registry drops the whole source when one is missing, and with no watched
+    // repository the panel must show "not configured" instead of an empty list.
+    ...(viewer.capability === undefined || viewer.listForViewer === undefined || viewer.countForViewer === undefined
+      ? {}
+      : {
+          viewer: viewer.capability,
+          listForViewer: viewer.listForViewer,
+          countForViewer: viewer.countForViewer,
+        }),
 
     // ----- identity ------------------------------------------------------
     repositoryFromRemote(url: string): ForgeRepository | undefined {
@@ -250,37 +280,7 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
 
     // ----- honest stubs until their tickets land -------------------------
 
-    async findByHead(
-      repository: ForgeRepository,
-      branch: string,
-      signal: AbortSignal,
-    ): Promise<readonly ChangeRequestRef[]> {
-      // The contract gives this member no failure result and forbids fabricating one, so a real lookup is
-      // the only honest form. Ticket 08 owns its viewer-list budget and fork/default-branch edge cases.
-      const host = repository.host.trim().toLowerCase()
-      if (!served.has(host)) {
-        throw new Error(`forge-cnb does not serve ${repository.host}; add it to the provider's hosts setting`)
-      }
-      const slug = repositorySlug(repository)
-      const token = await resolveTokenFor(host)
-      if (token === undefined || token.trim().length === 0) {
-        throw new Error(`forge-cnb: no token is configured for ${host}; cannot look up ${slug}`)
-      }
-      const api = apiFor(token)
-      const defaultBranch = await api.gitHead(slug, signal)
-      if (defaultBranch.name === branch) return []
-      const page = await api.listPulls(slug, { state: 'open' }, signal)
-      const matches: ChangeRequestRef[] = []
-      for (const pull of page.items) {
-        if (branchName(pull.head.ref) !== branch) continue
-        // "excluding forks": only a head in this repository can make this branch's merge request.
-        if (pull.head.repo?.path !== undefined && pull.head.repo.path !== slug) continue
-        const number = Number(pull.number)
-        if (!Number.isSafeInteger(number) || number <= 0) continue
-        matches.push({ repository, number })
-      }
-      return matches
-    },
+    findByHead,
 
     async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
       return {

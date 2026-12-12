@@ -34,6 +34,7 @@
     "test:watch": "vitest",
     "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs",
     "verify:snapshot": "npm run build --silent && node scripts/verify-snapshot.mjs",
+    "verify:viewer": "npm run build --silent && node scripts/verify-viewer.mjs",
     "verify:activity": "npm run build --silent && node scripts/verify-activity.mjs",
     "verify:diff": "npm run build --silent && node scripts/verify-diff.mjs",
     "verify:review": "npm run build --silent && node scripts/verify-review.mjs",

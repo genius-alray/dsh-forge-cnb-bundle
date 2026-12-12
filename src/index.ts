@@ -131,6 +131,8 @@ export function apply(ctx: Context, config: Config): void {
       snapshotBatchSize: resolved.snapshotBatchSize,
       briefBatchSize: resolved.briefBatchSize,
       maxReviewThreads: resolved.maxReviewThreads,
+      watchRepos: resolved.watchRepos.get(),
+      maxViewerItems: resolved.maxViewerItems,
       maxFiles: resolved.maxFiles,
       credentials,
     }
