@@ -28,42 +28,20 @@
  *   CNB_TOKEN_FILE    token file (default: ~/.cnb/token)
  */
 
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 
 import { createHttpCnbApi } from '../lib/api/http.js'
 import { createProvider } from '../lib/provider.js'
+import { DEFAULT_REPOSITORY, ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
 
 /** The reserved ticket-07 anchor. Fixed on purpose: never accept another number, least of all PR #1. */
 const NUMBER = 2
-const REPOSITORY = { forge: 'cnb', host: 'cnb.cool', owner: 'alray-lab', name: 'dsh-lab' }
-const ENDPOINT = process.env.CNB_API_ENDPOINT?.trim() || 'https://api.cnb.cool'
-const TOKEN_FILE = process.env.CNB_TOKEN_FILE?.trim() || join(homedir(), '.cnb', 'token')
+const REPOSITORY = DEFAULT_REPOSITORY
 const LIVE = process.argv.includes('--live')
 
-function fail(message) {
-  process.stderr.write(`verify:actions: FAIL ${message}\n`)
-  process.exit(1)
-}
+const fail = createFail('verify:actions')
 
 function step(name, detail) {
   process.stdout.write(`verify:actions: step=${name} ${detail}\n`)
-}
-
-/** Read the access token the way `cnb login` stores it; never print it. */
-async function readToken() {
-  let document
-  try {
-    document = JSON.parse(await readFile(TOKEN_FILE, 'utf8'))
-  } catch (error) {
-    fail(`cannot read ${TOKEN_FILE}: ${error.code ?? error.message}; run \`cnb login\` first`)
-  }
-  const token = document?.auths?.['cnb.cool']?.access_token
-  if (typeof token !== 'string' || token.trim().length === 0) {
-    fail(`${TOKEN_FILE} has no auths["cnb.cool"].access_token; run \`cnb login\` first`)
-  }
-  return token.trim()
 }
 
 /** The fields every step reports, in one line each. */
@@ -102,7 +80,7 @@ async function main() {
     return 2
   }
 
-  const token = await readToken()
+  const token = await readToken(fail)
   const signal = AbortSignal.timeout(60_000)
   const api = createHttpCnbApi({ endpoint: ENDPOINT, token, fetchTimeoutMs: 20_000 })
   const provider = createProvider({

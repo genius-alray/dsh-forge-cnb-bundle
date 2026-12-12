@@ -29,15 +29,14 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createProvider } from '../lib/provider.js'
 import { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
+import { ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
 
-const ENDPOINT = process.env.CNB_API_ENDPOINT?.trim() || 'https://api.cnb.cool'
-const TOKEN_FILE = process.env.CNB_TOKEN_FILE?.trim() || join(homedir(), '.cnb', 'token')
 const NUMBER = Number(process.env.CNB_VERIFY_PR ?? '1')
 const SLUG = process.env.CNB_VERIFY_REPO?.trim() || 'alray-lab/dsh-lab'
 const KEEP = process.env.CNB_VERIFY_KEEP === '1'
@@ -49,25 +48,7 @@ const REPOSITORY = { forge: 'cnb', host: 'cnb.cool', owner: OWNER, name: NAME }
 const REF = { repository: REPOSITORY, number: NUMBER }
 
 /** Fail loudly with one line; a failed acceptance run must never look like a pass. */
-function fail(message) {
-  process.stderr.write(`verify:diff: ${message}\n`)
-  process.exit(1)
-}
-
-/** Read the access token the way `cnb login` stores it; never print it. */
-async function readToken() {
-  let document
-  try {
-    document = JSON.parse(await readFile(TOKEN_FILE, 'utf8'))
-  } catch (error) {
-    fail(`cannot read ${TOKEN_FILE}: ${error.code ?? error.message}; run \`cnb login\` first`)
-  }
-  const token = document?.auths?.['cnb.cool']?.access_token
-  if (typeof token !== 'string' || token.trim().length === 0) {
-    fail(`${TOKEN_FILE} has no auths["cnb.cool"].access_token; run \`cnb login\` first`)
-  }
-  return token.trim()
-}
+const fail = createFail('verify:diff')
 
 /**
  * Run one git command in the clone, with the token sent as an HTTP header.
@@ -124,7 +105,7 @@ function readablePathOf(patch) {
 }
 
 async function main() {
-  const token = await readToken()
+  const token = await readToken(fail)
   const provider = createProvider({
     hosts: ['cnb.cool'],
     tokenEnv: 'CNB_TOKEN',

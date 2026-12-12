@@ -28,42 +28,20 @@
  *   CNB_TOKEN_FILE    token file (default: ~/.cnb/token)
  */
 
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 
 import { createProvider } from '../lib/provider.js'
+import { ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
 
 const SLUG = process.env.CNB_VIEWER_REPO?.trim() || 'alray-lab/dsh-lab'
 const BRANCH = process.env.CNB_VIEWER_BRANCH?.trim() || 'feat/probe'
 const NUMBER = Number(process.env.CNB_VIEWER_PR ?? '1')
-const ENDPOINT = process.env.CNB_API_ENDPOINT?.trim() || 'https://api.cnb.cool'
-const TOKEN_FILE = process.env.CNB_TOKEN_FILE?.trim() || join(homedir(), '.cnb', 'token')
 const HOST = 'cnb.cool'
 
 const STATES = ['open', 'closed', 'merged']
 const ORDERS = ['updated', 'newest', 'oldest']
 const FILTERS = ['authored', 'involved']
 
-function fail(message) {
-  process.stderr.write(`verify:viewer: ${message}\n`)
-  process.exit(1)
-}
-
-/** Read the access token the way `cnb login` stores it; never print it. */
-async function readToken() {
-  let document
-  try {
-    document = JSON.parse(await readFile(TOKEN_FILE, 'utf8'))
-  } catch (error) {
-    fail(`cannot read ${TOKEN_FILE}: ${error.code ?? error.message}; run \`cnb login\` first`)
-  }
-  const token = document?.auths?.[HOST]?.access_token
-  if (typeof token !== 'string' || token.trim().length === 0) {
-    fail(`${TOKEN_FILE} has no auths["${HOST}"].access_token; run \`cnb login\` first`)
-  }
-  return token.trim()
-}
+const fail = createFail('verify:viewer')
 
 /** One readable line per item: number, state, and title. */
 function showItem(item) {
@@ -71,7 +49,7 @@ function showItem(item) {
 }
 
 async function main() {
-  const token = await readToken()
+  const token = await readToken(fail)
   const provider = createProvider({
     hosts: [HOST],
     tokenEnv: 'CNB_TOKEN',

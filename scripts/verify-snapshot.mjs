@@ -21,40 +21,20 @@
  */
 
 import { readFile, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createProvider } from '../lib/provider.js'
 import { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
+import { DEFAULT_REPOSITORY, ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const EXPECTED_PATH = join(REPO_ROOT, 'test', 'fixtures', 'expected-pr-1.json')
-const REPOSITORY = { forge: 'cnb', host: 'cnb.cool', owner: 'alray-lab', name: 'dsh-lab' }
+const REPOSITORY = DEFAULT_REPOSITORY
 const NUMBER = Number(process.env.CNB_VERIFY_PR ?? '1')
-const ENDPOINT = process.env.CNB_API_ENDPOINT?.trim() || 'https://api.cnb.cool'
-const TOKEN_FILE = process.env.CNB_TOKEN_FILE?.trim() || join(homedir(), '.cnb', 'token')
 const UPDATE = process.argv.includes('--update')
 
-function fail(message) {
-  process.stderr.write(`verify:snapshot: ${message}\n`)
-  process.exit(1)
-}
-
-/** Read the access token the way `cnb login` stores it; never print it. */
-async function readToken() {
-  let document
-  try {
-    document = JSON.parse(await readFile(TOKEN_FILE, 'utf8'))
-  } catch (error) {
-    fail(`cannot read ${TOKEN_FILE}: ${error.code ?? error.message}; run \`cnb login\` first`)
-  }
-  const token = document?.auths?.['cnb.cool']?.access_token
-  if (typeof token !== 'string' || token.trim().length === 0) {
-    fail(`${TOKEN_FILE} has no auths["cnb.cool"].access_token; run \`cnb login\` first`)
-  }
-  return token.trim()
-}
+const fail = createFail('verify:snapshot')
 
 /** Flatten a JSON object into `path -> value` so two snapshots diff field by field. */
 function flatten(value, prefix = '', out = new Map()) {
@@ -75,7 +55,7 @@ function show(value) {
 }
 
 async function main() {
-  const token = await readToken()
+  const token = await readToken(fail)
   const provider = createProvider({
     hosts: ['cnb.cool'],
     tokenEnv: 'CNB_TOKEN',
