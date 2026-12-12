@@ -468,6 +468,19 @@ describe('fetch: review threads', () => {
     expect(snapshot.threadsTruncated).toBe(false)
   })
 
+  it('counts an orphan reply as its own thread, exactly as readReview synthesizes it', async () => {
+    // readReview re-roots a reply whose root the bounded read did not contain; the count must agree.
+    const api = syntheticApi([batchItem(1)], {
+      reviews: () => cnbPage([review('r1')]),
+      reviewComments: () => cnbPage([comment('c1', 'missing-root')]),
+    })
+
+    const snapshot = snapshotOf(await providerWith(api).fetch([refOf(1)], signal()), refOf(1))
+
+    expect(snapshot.unresolvedThreads).toBe(1)
+    expect(snapshot.threadsTruncated).toBe(false)
+  })
+
   it('reports a lower bound and truncation when the comment budget cuts the read short', async () => {
     const api = syntheticApi([batchItem(1)], {
       reviews: () => cnbPage([review('r1')]),

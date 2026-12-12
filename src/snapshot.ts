@@ -55,6 +55,7 @@ import type {
   CnbReviewer,
 } from './api/types.js'
 import { branchName, changeRequestUrl, repositorySlug } from './identity.js'
+import { countReviewThreads } from './review-threads.js'
 
 /** Repository access levels that may close, reopen, or request reviews. CNB spells maintainer `Master`. */
 const WRITE_ACCESS_LEVELS: ReadonlySet<string> = new Set(['owner', 'master', 'developer'])
@@ -316,17 +317,6 @@ function canWriteOf(level: CnbAccessLevel | undefined): boolean {
   return name !== undefined && WRITE_ACCESS_LEVELS.has(name)
 }
 
-/**
- * A root review comment starts a thread; a reply names the comment it answers.
- *
- * Shared with `review.ts`, which groups roots and replies into the contract's threads: CNB's one root rule
- * must not be spelled twice and drift.
- */
-export function isThreadRoot(comment: CnbReviewComment): boolean {
-  const parent = comment.reply_to_comment_id?.trim()
-  return parent === undefined || parent.length === 0 || parent === '0'
-}
-
 /** The updated time the batch item carries; the single-PR object has no `updated_at` at all. */
 function updatedAtOf(batch: CnbPullSummary): string {
   return nonEmpty(batch.updated_at) ?? nonEmpty(batch.last_acted_at) ?? nonEmpty(batch.created_at) ?? ''
@@ -429,9 +419,9 @@ function briefOf(
 /**
  * Count the review threads of one merge request, exactly when the bound allows it.
  *
- * A thread is a root review comment (`reply_to_comment_id` empty or `"0"`); CNB has no resolve field, so
- * every counted thread is unresolved. The count is a lower bound whenever the review page or the comment
- * budget cuts the read short.
+ * The count uses the same grouping `review-threads.ts` renders as threads, so an orphan reply counts as the
+ * thread it becomes there. CNB has no resolve field, so every counted thread is unresolved. The count is a
+ * lower bound whenever the review page or the comment budget cuts the read short.
  *
  * @param api transport.
  * @param slug repository route slug.
@@ -453,7 +443,7 @@ async function countThreads(
     || (page.total !== null && page.total > page.items.length)
     || page.truncated
   let remaining = Math.max(maxComments, 0)
-  let unresolved = 0
+  const comments: CnbReviewComment[] = []
 
   for (const review of page.items.slice(0, MAX_COUNTED_REVIEWS)) {
     if (remaining <= 0) {
@@ -461,27 +451,25 @@ async function countThreads(
       truncated = true
       break
     }
-    const comments = await api.reviewComments(
+    const pageComments = await api.reviewComments(
       slug,
       number,
       review.id,
       { pageSize: 100, maxItems: remaining + 1 },
       signal,
     )
-    for (const comment of comments.items.slice(0, remaining)) {
-      if (isThreadRoot(comment)) unresolved += 1
-    }
-    if (comments.items.length > remaining) {
+    comments.push(...pageComments.items.slice(0, remaining))
+    if (pageComments.items.length > remaining) {
       truncated = true
       remaining = 0
     } else {
-      remaining -= comments.items.length
+      remaining -= pageComments.items.length
     }
-    if (comments.total !== null && comments.total > comments.items.length) truncated = true
-    else if (comments.total === null && comments.truncated) truncated = true
+    if (pageComments.total !== null && pageComments.total > pageComments.items.length) truncated = true
+    else if (pageComments.total === null && pageComments.truncated) truncated = true
   }
 
-  return { unresolved, truncated }
+  return { unresolved: countReviewThreads(comments), truncated }
 }
 
 /** Build the reader the provider wires into `fetch`, `fetchBriefs`, and `fetchChecks`. */
