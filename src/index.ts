@@ -11,14 +11,13 @@
 
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { ForgeProvider } from '@deepseek-ai/dsh-experimental-forge'
 import type {} from '@deepseek-ai/dsh-experimental-forge'
 
 import type { CnbApi } from './api/port.js'
 import { createHttpCnbApi } from './api/http.js'
 import type { CredentialsServiceLike } from './credentials.js'
 import { resolveCnbToken } from './credentials.js'
-import { createProvider, type ProviderDeps } from './provider.js'
+import { createProvider, type CnbProvider, type ProviderDeps } from './provider.js'
 import { FORGE_CNB, REPOSITORY_SLUG, RPC_CHANNEL } from './protocol.js'
 import { probeRepositories } from './repo-probe.js'
 import { createStatusHandler } from './rpc.js'
@@ -155,7 +154,7 @@ export function apply(ctx: Context, config: Config): void {
     fetchTimeoutMs: resolved.fetchTimeoutMs,
   })
 
-  const build = (): ForgeProvider => {
+  const build = (): CnbProvider => {
     const deps: ProviderDeps = {
       hosts: resolved.hosts.get(),
       tokenEnv: resolved.tokenEnv,
@@ -176,12 +175,19 @@ export function apply(ctx: Context, config: Config): void {
 
   // `register` runs inside `ctx.effect(...)`, so this fiber's unload disposes the registration and waits
   // for its in-flight calls. There is no separate dispose hook to install.
-  const registration = ctx.forge.register(build())
+  //
+  // `current` is the provider the registry is serving: the settings page reads its last partial viewer
+  // read, and `loader/volatile-update` replaces it in place. A rejected replacement keeps the previous
+  // provider, and its diagnostic, serving.
+  let current = build()
+  const registration = ctx.forge.register(current)
 
   ;(ctx as unknown as VolatileUpdateContext).on('loader/volatile-update', () => {
     // `replace` publishes the new provider synchronously, then aborts the old one: no registration gap.
     // A rejected replacement (a host collision) is logged by the loader; the previous provider keeps serving.
-    registration.replace(build())
+    const next = build()
+    registration.replace(next)
+    current = next
   })
 
   // The settings page's probe channel: readiness through the forge registry (the panel's own source of truth) and one
@@ -204,6 +210,7 @@ export function apply(ctx: Context, config: Config): void {
         createApi: apiFor,
         signal,
       }),
+      viewerFailure: () => current.viewerReadFailure(),
     }))
   })
 }

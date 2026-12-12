@@ -64,6 +64,33 @@ export interface ReadinessView {
 /** One watched repository's connectivity, as the settings page renders it. */
 export type RepoState = 'ready' | 'unauthenticated' | 'unavailable'
 
+/** One (repository, list) query of a partial viewer read that failed, as the settings page renders it. */
+export interface ViewerReadIssue {
+  /** Repository slug the read could not reach. */
+  readonly repository: string
+  /** Viewer filter that was being read (`authored` or `involved`). */
+  readonly filter: string
+  /** The failure's stable code, never localized text. */
+  readonly code: string
+  /** Provider text explaining the failure. */
+  readonly message: string
+}
+
+/**
+ * The most recent partial viewer read: the watched repositories the panel could not read.
+ *
+ * `ForgeViewerList` has no repository-level field, so the provider keeps this diagnostic and the settings
+ * page shows it instead of pretending an unreachable repository held nothing.
+ */
+export interface ViewerPartialView {
+  /** Host the read ran on. */
+  readonly host: string
+  /** When the read ran, as an ISO 8601 instant. */
+  readonly at: string
+  /** The queries that failed, in configured and filter order. */
+  readonly failed: readonly ViewerReadIssue[]
+}
+
 /** Bounded result of probing one watched repository. */
 export interface RepoConnectivity {
   readonly slug: string
@@ -83,6 +110,8 @@ export interface StatusValue {
   readonly host: string
   readonly readiness: ReadinessView
   readonly repos: readonly RepoConnectivity[]
+  /** The last partial viewer read of the registered provider, or null when it left none. */
+  readonly partial: ViewerPartialView | null
 }
 
 /** The two endpoints' request/result table, so both halves name one shape. */

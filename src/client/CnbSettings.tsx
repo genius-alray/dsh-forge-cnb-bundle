@@ -235,6 +235,7 @@ function CnbBody(props: CnbBodyProps): ReactNode {
 
   const readiness = probe.kind === 'ready' ? readinessPresentation(probe.status.readiness) : undefined
   const repos = probe.kind === 'ready' ? probe.status.repos : []
+  const partial = probe.kind === 'ready' ? probe.status.partial : null
   const host = probe.kind === 'ready' ? probe.status.host : undefined
   const command = readiness?.command ?? null
   const canSave = writable
@@ -312,6 +313,13 @@ function CnbBody(props: CnbBodyProps): ReactNode {
           </ul>
         ) : null}
         {probe.kind === 'checking' ? null : saved.length === 0 ? <p className="cnb-muted">{t('reposEmpty')}</p> : null}
+        {partial === null || partial.failed.length === 0 ? null : (
+          <p className="cnb-error" role="alert">
+            {t('viewerPartial', {
+              repos: [...new Set(partial.failed.map((entry) => entry.repository))].join(', '),
+            })}
+          </p>
+        )}
       </section>
 
       <section className="cnb-section">

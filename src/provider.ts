@@ -34,7 +34,7 @@ import { createReviewReader } from './review.js'
 import { createSnapshotReader } from './snapshot.js'
 import { createWriteReader } from './write.js'
 import { createThreadWriter } from './threads.js'
-import { createHeadFinder, createViewerReader } from './viewer.js'
+import { createHeadFinder, createViewerReader, type ViewerReadFailure } from './viewer.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -72,17 +72,16 @@ export interface ProviderDeps {
   readonly createApi?: (token: string) => CnbApi
 }
 
-/** Login the last successful readiness probe learned, exposed for later tickets and for tests. */
-const VIEWERS = new WeakMap<ForgeProvider, string | null>()
-
 /**
- * The viewer login the provider last learned from `GET /user`, or null before a successful probe.
+ * The registered provider plus the diagnostic the contract has no field for.
  *
- * `ForgeReadiness` has nowhere to carry the login, but `fetch` needs it to decide `reviewEvents`, so the
- * provider keeps it here. Later tickets read it instead of issuing a second `/user` request.
+ * `ForgeViewerList` cannot carry a repository-level failure, so a partial viewer read keeps it beside the
+ * provider and the settings page's status channel reads it here. The value is per provider build: a
+ * volatile `watchRepos` replacement starts with no stale failure.
  */
-export function viewerLoginOf(provider: ForgeProvider): string | null {
-  return VIEWERS.get(provider) ?? null
+export interface CnbProvider extends ForgeProvider {
+  /** The most recent partial viewer read of this provider, or undefined when it did not leave one. */
+  viewerReadFailure(): ViewerReadFailure | undefined
 }
 
 /** A one-line message for a thrown value. */
@@ -96,7 +95,7 @@ function messageOf(error: unknown): string {
  * @param deps live configuration and injectable seams.
  * @returns a `ForgeProvider` whose implemented members work and whose remaining members are honest stubs.
  */
-export function createProvider(deps: ProviderDeps): ForgeProvider {
+export function createProvider(deps: ProviderDeps): CnbProvider {
   const served = new Set(deps.hosts.map((host) => host.trim().toLowerCase()).filter((host) => host.length > 0))
   const hosts = Object.freeze([...served])
 
@@ -189,7 +188,7 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     resolveToken: resolveTokenFor,
   })
 
-  const provider: ForgeProvider = {
+  const provider: CnbProvider = {
     forge: 'cnb',
     hosts,
     label: 'CNB',
@@ -234,21 +233,21 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
         }
       }
       try {
-        const result = await probeReadiness({
+        return await probeReadiness({
           host: normalized,
           signal,
           tokenEnv: deps.tokenEnv,
           resolveToken: () => resolveTokenFor(normalized),
           createApi: apiFor,
         })
-        VIEWERS.set(provider, result.viewer)
-        return result.readiness
       } catch (error) {
         // Readiness must always answer; `probeReadiness` already catches, this is the last guard.
-        VIEWERS.set(provider, null)
         return { state: 'unavailable' as const, message: messageOf(error), signIn: null }
       }
     },
+
+    // ----- the diagnostic the viewer lists cannot carry (A1) --------------
+    viewerReadFailure: viewer.lastFailure,
 
     // ----- file URL (pure identity, no host read) ------------------------
     fileUrl(ref: ChangeRequestRef, commit: string, path: string): string {

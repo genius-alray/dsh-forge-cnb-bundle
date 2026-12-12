@@ -18,6 +18,7 @@ const status = {
   host: 'cnb.cool',
   readiness: { state: 'ready', message: null, signIn: null },
   repos: [{ slug: 'a/b', ok: true, state: 'ready', message: null }],
+  partial: null,
 }
 
 describe('requestStatus', () => {

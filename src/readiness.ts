@@ -28,13 +28,6 @@ export interface ReadinessProbeOptions {
   readonly tokenEnv?: string
 }
 
-/** Readiness plus the viewer login a successful probe learned, which `fetch` reuses. */
-export interface ReadinessProbeResult {
-  readonly readiness: ForgeReadiness
-  /** `username` of the signed-in account, or null when the probe did not reach the host. */
-  readonly viewer: string | null
-}
-
 function unauthenticated(message: string): ForgeReadiness {
   return { state: 'unauthenticated', message, signIn: { command: SIGN_IN_COMMAND } }
 }
@@ -57,38 +50,32 @@ function failureReadiness(error: unknown): ForgeReadiness {
 /**
  * Probe `/user` and report readiness.
  *
+ * The viewer login is deliberately not returned: `readReview` reads `GET /user` itself when it needs
+ * authorship, so readiness carries only the panel's four states.
+ *
  * @param options host, signal, token resolution, and the transport factory.
- * @returns readiness and the viewer login when the probe succeeded.
+ * @returns the panel's readiness state.
  */
-export async function probeReadiness(options: ReadinessProbeOptions): Promise<ReadinessProbeResult> {
+export async function probeReadiness(options: ReadinessProbeOptions): Promise<ForgeReadiness> {
   const tokenEnv = options.tokenEnv ?? 'CNB_TOKEN'
 
   let token: string | undefined
   try {
     token = await options.resolveToken()
   } catch (error) {
-    return {
-      readiness: unavailable(`CNB token resolution failed: ${error instanceof Error ? error.message : String(error)}`),
-      viewer: null,
-    }
+    return unavailable(`CNB token resolution failed: ${error instanceof Error ? error.message : String(error)}`)
   }
 
   if (token === undefined || token.trim().length === 0) {
-    return {
-      readiness: unauthenticated(
-        `No CNB token is configured for ${options.host}; run \`${SIGN_IN_COMMAND}\` or set ${tokenEnv}`,
-      ),
-      viewer: null,
-    }
+    return unauthenticated(
+      `No CNB token is configured for ${options.host}; run \`${SIGN_IN_COMMAND}\` or set ${tokenEnv}`,
+    )
   }
 
   try {
-    const user = await options.createApi(token).user(options.signal)
-    const viewer = typeof user.username === 'string' && user.username.trim().length > 0
-      ? user.username.trim()
-      : null
-    return { readiness: { state: 'ready', message: null, signIn: null }, viewer }
+    await options.createApi(token).user(options.signal)
+    return { state: 'ready', message: null, signIn: null }
   } catch (error) {
-    return { readiness: failureReadiness(error), viewer: null }
+    return failureReadiness(error)
   }
 }

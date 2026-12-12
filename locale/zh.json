@@ -53,6 +53,7 @@
     "disconnected": "尚未连接到 Host。",
     "reposTitle": "仓库",
     "reposEmpty": "先保存至少一个仓库，才能查看其状态。",
+    "viewerPartial": "部分关注仓库无法读取：{repos}。合并请求列表可能不完整。",
     "repo.ready": "可达",
     "repo.unauthenticated": "未登录",
     "repo.unavailable": "不可达",

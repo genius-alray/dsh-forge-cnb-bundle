@@ -19,6 +19,8 @@ import {
   type RepoConnectivity,
   type RepoState,
   type StatusValue,
+  type ViewerPartialView,
+  type ViewerReadIssue,
 } from '../protocol.ts'
 
 /** Credential reference grammar the generated `remote.credentials` namespace enforces. */
@@ -211,6 +213,40 @@ function decodeRepo(value: unknown): RepoConnectivity | undefined {
   return { slug: value.slug, ok: value.ok, state: value.state, message }
 }
 
+function decodeViewerIssue(value: unknown): ViewerReadIssue | undefined {
+  if (!isRecord(value)) return undefined
+  const { repository, filter, code, message } = value
+  if (typeof repository !== 'string' || repository.length === 0) return undefined
+  if (typeof filter !== 'string' || filter.length === 0) return undefined
+  if (typeof code !== 'string' || code.length === 0) return undefined
+  if (typeof message !== 'string') return undefined
+  return { repository, filter, code, message }
+}
+
+/**
+ * Decode the partial viewer read the Host reports beside the connectivity list.
+ *
+ * The field is normalized the way `readiness`/`repos` are: an old Host that sends none is a null partial
+ * (the page then claims nothing), while a present but malformed value invalidates the whole answer.
+ *
+ * @param value - raw `partial` field.
+ * @returns the decoded view, null, or undefined when it is not one.
+ */
+function decodeViewerPartial(value: unknown): ViewerPartialView | null | undefined {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) return undefined
+  if (typeof value.host !== 'string' || value.host.trim().length === 0) return undefined
+  if (typeof value.at !== 'string' || Number.isNaN(Date.parse(value.at))) return undefined
+  if (!Array.isArray(value.failed)) return undefined
+  const failed: ViewerReadIssue[] = []
+  for (const entry of value.failed) {
+    const issue = decodeViewerIssue(entry)
+    if (issue === undefined) return undefined
+    failed.push(issue)
+  }
+  return { host: value.host, at: value.at, failed }
+}
+
 /**
  * Validate the Host's `status` RPC value before the page renders it.
  *
@@ -227,11 +263,13 @@ export function decodeStatus(value: unknown): StatusValue | undefined {
   const readiness = decodeReadiness(value.readiness)
   if (readiness === undefined) return undefined
   if (!Array.isArray(value.repos)) return undefined
+  const partial = decodeViewerPartial(value.partial)
+  if (partial === undefined) return undefined
   const repos: RepoConnectivity[] = []
   for (const entry of value.repos) {
     const repo = decodeRepo(entry)
     if (repo === undefined) return undefined
     repos.push(repo)
   }
-  return { host: value.host, readiness, repos: repos.slice(0, MAX_PROBE_REPOS) }
+  return { host: value.host, readiness, repos: repos.slice(0, MAX_PROBE_REPOS), partial }
 }

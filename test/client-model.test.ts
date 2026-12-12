@@ -137,6 +137,7 @@ describe('decodeStatus', () => {
     host: 'cnb.cool',
     readiness: { state: 'ready', message: null, signIn: null },
     repos: [{ slug: 'alray-lab/dsh-lab', ok: true, state: 'ready', message: null }],
+    partial: null,
   }
 
   it('accepts the Host result shape unchanged', () => {
@@ -152,7 +153,21 @@ describe('decodeStatus', () => {
       host: 'cnb.cool',
       readiness: { state: 'unauthenticated', message: null, signIn: null },
       repos: [{ slug: 'a/b', ok: false, state: 'unauthenticated', message: null }],
+      partial: null,
     })
+  })
+
+  it('accepts a partial viewer read and rejects a malformed one', () => {
+    const partial = {
+      host: 'cnb.cool',
+      at: '2026-12-12T08:00:00.000Z',
+      failed: [{ repository: 'a/b', filter: 'authored', code: 'unavailable', message: 'boom' }],
+    }
+    expect(decodeStatus({ ...valid, partial })).toEqual({ ...valid, partial })
+    expect(decodeStatus({ ...valid, partial: { host: 'cnb.cool', at: 'not a time', failed: [] } }))
+      .toBeUndefined()
+    expect(decodeStatus({ ...valid, partial: { ...partial, failed: [{ repository: 'a/b' }] } }))
+      .toBeUndefined()
   })
 
   it('rejects a result whose readiness state is outside the contract', () => {

@@ -73,9 +73,45 @@ describe('createStatusHandler payload mapping', () => {
           host: 'cnb.cool',
           readiness: ready,
           repos: [connectivity('a/b'), connectivity('group/sub/repo')],
+          partial: null,
         },
       })
     expect(probeRepos).toHaveBeenCalledWith(['a/b', 'group/sub/repo'], ready, expect.any(AbortSignal))
+  })
+
+  it('reports the provider\'s last partial viewer read beside the connectivity list', async () => {
+    const at = 1_765_500_000_000
+    const { handler } = setup({
+      viewerFailure: () => ({
+        host: 'cnb.cool',
+        at,
+        failed: [{ repository: 'a/b', filter: 'involved', failure: { code: 'unavailable', message: 'boom' } }],
+      }),
+    })
+
+    const result = await handler(RPC_STATUS, { repos: ['a/b'] }, new AbortController().signal, owner)
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        host: 'cnb.cool',
+        readiness: ready,
+        repos: [connectivity('a/b')],
+        partial: {
+          host: 'cnb.cool',
+          at: new Date(at).toISOString(),
+          failed: [{ repository: 'a/b', filter: 'involved', code: 'unavailable', message: 'boom' }],
+        },
+      },
+    })
+  })
+
+  it('reports a null partial when the provider never left one', async () => {
+    const { handler } = setup()
+
+    const result = await handler(RPC_STATUS, {}, new AbortController().signal, owner)
+
+    expect(result).toMatchObject({ ok: true, value: { partial: null } })
   })
 
   it('falls back to the saved watch list when the payload omits it', async () => {
