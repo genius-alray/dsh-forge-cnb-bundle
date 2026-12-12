@@ -169,4 +169,7 @@ the unit tests (presentation mapping, payload mapping, RPC result) plus the scre
 
 ### Conflicts
 
-None during development. `git merge feat/cnb-forge-provider` was run after committing; see the report.
+No conflicts, during development or in the merge. The ticket committed as `acfcd99`; `git merge
+feat/cnb-forge-provider` (then at `2e76d50`, tickets 03/04/05/07/11 included) merged cleanly as `fe636f7`
+with `--no-edit`; `typecheck` (host + client), `test` (17 files, 286 tests), `build` and `verify:home`
+were all re-run green on the merged tree.
