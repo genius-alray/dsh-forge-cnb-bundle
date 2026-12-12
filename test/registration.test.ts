@@ -207,9 +207,10 @@ describe('real forge registry', () => {
 })
 
 describe('plugin apply wiring', () => {
-  it('registers once and replaces the provider on loader/volatile-update, without a gap', () => {
+  function fakeContext() {
     const registered: ForgeProvider[] = []
     let volatileListener: (() => void) | undefined
+    const channels = new Map<string, (endpoint: string, payload: unknown, signal: AbortSignal, peer: unknown) => Promise<unknown>>()
     const handle = Object.assign(async () => {}, {
       replace: (next: ForgeProvider) => { registered.push(next) },
     })
@@ -226,17 +227,45 @@ describe('plugin apply wiring', () => {
         if (event === 'loader/volatile-update') volatileListener = listener
         return () => {}
       },
+      // Cordis runs an `inject` callback once its services exist; here they always do.
+      inject: (_names: readonly string[], callback: (scope: unknown) => void) => {
+        callback({
+          connection: {
+            rpc: {
+              handle: (channel: string, handler: never) => {
+                channels.set(channel, handler)
+                return async () => {}
+              },
+            },
+          },
+        })
+      },
     }
+    return { ctx, registered, channels, volatileListener: () => volatileListener }
+  }
+
+  it('registers once and replaces the provider on loader/volatile-update, without a gap', () => {
+    const { ctx, registered, volatileListener } = fakeContext()
 
     apply(ctx as never, Config({ hosts: ['cnb.cool'] }))
     expect(registered).toHaveLength(1)
     expect(registered[0]?.hosts).toEqual(['cnb.cool'])
 
-    expect(volatileListener).toBeTypeOf('function')
-    volatileListener!()
+    expect(volatileListener()).toBeTypeOf('function')
+    volatileListener()!()
     expect(registered).toHaveLength(2)
     // The successor is a fresh provider object, not the one the registry currently serves.
     expect(registered[1]).not.toBe(registered[0])
     expect(registered[1]?.forge).toBe('cnb')
+  })
+
+  it('registers the /forge-cnb probe channel behind the owner guard', async () => {
+    const { ctx, channels } = fakeContext()
+    apply(ctx as never, Config({ hosts: ['cnb.cool'], watchRepos: ['alray-lab/dsh-lab'] }))
+
+    const handler = channels.get('/forge-cnb')
+    expect(handler).toBeTypeOf('function')
+    await expect(handler!('status', {}, new AbortController().signal, { principal: { kind: 'anonymous' } }))
+      .resolves.toMatchObject({ ok: false, error: { code: 'forge-cnb/forbidden' } })
   })
 })

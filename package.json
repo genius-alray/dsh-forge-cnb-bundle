@@ -11,7 +11,6 @@
       "default": "./lib/index.js"
     },
     "./client": {
-      "types": "./lib/client/index.d.ts",
       "default": "./lib/client/index.js"
     },
     "./cordis.patch.yml": "./cordis.patch.yml",
@@ -28,8 +27,12 @@
     "dsh": "^0.3.0-alpha.1"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "npm run build:host && npm run build:client",
+    "build:host": "tsc -p tsconfig.build.json",
+    "build:client": "node scripts/build-client.mjs",
+    "typecheck": "npm run typecheck:host && npm run typecheck:client",
+    "typecheck:host": "tsc -p tsconfig.json --noEmit",
+    "typecheck:client": "tsc -p tsconfig.client.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:home": "PROBE_REQUIRE_CNB=1 node scripts/verify-home.mjs"
@@ -48,15 +51,36 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.0-alpha.4",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-store": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-alpha.1",
     "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",
     "@deepseek-ai/schemastery": "3.20.0-alpha.4",
     "@types/node": "^26.0.0",
+    "@types/react": "^19.3.3",
+    "rolldown": "^1.4.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   }
 }
