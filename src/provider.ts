@@ -35,6 +35,7 @@ import { createReviewReader } from './review.js'
 import { createSnapshotReader } from './snapshot.js'
 import { createDiffReader } from './diff.js'
 import { createWriteReader } from './write.js'
+import { createThreadWriter } from './threads.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -152,6 +153,15 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     resolveToken: resolveTokenFor,
   })
 
+  // Replies and comment edits reuse the same token path and the shared head guard. The writer resolves a
+  // thread/comment id to its owning review id under the same `maxReviewThreads` comment budget `readReview`
+  // spends, because CNB's write routes are addressed by review id, not by thread id.
+  const threads = createThreadWriter({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+    maxReviewThreads: deps.maxReviewThreads ?? 500,
+  })
+
   // The write actions share the same token path. `merge` reads the head immediately before its PUT because
   // CNB's merge route has no expected-sha parameter; `changeState` and `requestReviews` verify the host's
   // answer instead of trusting the status code.
@@ -248,6 +258,9 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
 
     submitReview: writes.submitReview,
 
+    // ----- review thread writes (ticket 06) -------------------------------
+    writeReview: threads.writeReview,
+
     // ----- honest stubs until their tickets land -------------------------
 
     async findByHead(
@@ -302,7 +315,7 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     //
     //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
     //   ticket 04  readReview
-    //   ticket 06  writeReview
+    //   ticket 06  writeReview — done
     //   ticket 07  merge, changeState, requestReviews (and keeps markReady unavailable) — done
     //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
     //   ticket 11  readDescription, readActivity, reviewerCandidates

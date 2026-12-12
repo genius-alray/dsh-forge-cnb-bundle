@@ -408,9 +408,9 @@ describe('readReview: staleness, bounds, and failures', () => {
     expect(result).toEqual({ code: 'rate-limited', message: 'slow down' })
   })
 
-  it('does not declare writeReview in this ticket', () => {
+  it('declares writeReview once ticket 06 wires it', () => {
     const provider = providerWith(new FakeCnbApi({ routes: {} }))
 
-    expect(provider.writeReview).toBeUndefined()
+    expect(provider.writeReview).toBeTypeOf('function')
   })
 })
