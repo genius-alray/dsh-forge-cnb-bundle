@@ -21,8 +21,6 @@ import { CnbApiError } from '../../src/api/failure.ts'
 import type { CnbApi, CnbRepoSlug } from '../../src/api/port.ts'
 import type {
   CnbAccessLevel,
-  CnbBranch,
-  CnbBranchQuery,
   CnbCommit,
   CnbCommitStatus,
   CnbCompare,
@@ -30,7 +28,6 @@ import type {
   CnbFileContent,
   CnbGitHead,
   CnbMember,
-  CnbMemberAccessLevel,
   CnbMemberQuery,
   CnbMergeRequest,
   CnbMergeResult,
@@ -386,24 +383,6 @@ export class FakeCnbApi implements CnbApi {
     )
   }
 
-  async editReviewBody(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewId: string,
-    body: string,
-    signal: AbortSignal,
-  ): Promise<CnbReview> {
-    return this.value(
-      'editReviewBody',
-      `PATCH ${slugPath(slug)}/-/pulls/${number}/reviews/${reviewId}`,
-      signal,
-      slug,
-      number,
-      reviewId,
-      body,
-    )
-  }
-
   async mergePull(
     slug: CnbRepoSlug,
     number: number,
@@ -445,22 +424,6 @@ export class FakeCnbApi implements CnbApi {
     )
   }
 
-  async removeReviewers(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewers: readonly string[],
-    signal: AbortSignal,
-  ): Promise<CnbPull> {
-    return this.value(
-      'removeReviewers',
-      `DELETE ${slugPath(slug)}/-/pulls/${number}/reviewers`,
-      signal,
-      slug,
-      number,
-      reviewers,
-    )
-  }
-
   async listMembers(
     slug: CnbRepoSlug,
     query: CnbMemberQuery | undefined,
@@ -473,31 +436,10 @@ export class FakeCnbApi implements CnbApi {
     return this.value('accessLevel', `GET ${slugPath(slug)}/-/members/access-level`, signal, slug)
   }
 
-  async memberAccessLevel(
-    slug: CnbRepoSlug,
-    username: string,
-    signal: AbortSignal,
-  ): Promise<readonly CnbMemberAccessLevel[]> {
-    return this.value(
-      'memberAccessLevel',
-      `GET ${slugPath(slug)}/-/members/${username}/access-level`,
-      signal,
-      slug,
-      username,
-    )
-  }
-
   async gitHead(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbGitHead> {
     return this.value('gitHead', `GET ${slugPath(slug)}/-/git/head`, signal, slug)
   }
 
-  async branches(
-    slug: CnbRepoSlug,
-    query: CnbBranchQuery | undefined,
-    signal: AbortSignal,
-  ): Promise<CnbPage<CnbBranch>> {
-    return this.value('branches', `GET ${slugPath(slug)}/-/git/branches`, signal, slug, query)
-  }
 }
 
 /** Methods whose port return is a `CnbPage`, so a bare array recording is wrapped. */
@@ -508,5 +450,4 @@ const PAGINATED: ReadonlySet<keyof CnbApi> = new Set([
   'reviews',
   'reviewComments',
   'listMembers',
-  'branches',
 ])

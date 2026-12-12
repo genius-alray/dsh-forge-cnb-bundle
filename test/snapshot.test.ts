@@ -19,6 +19,7 @@ import type {
   CnbReview,
   CnbReviewComment,
 } from '../src/api/types.ts'
+import { CnbApiError } from '../src/api/failure.ts'
 import { createProvider, type ProviderDeps } from '../src/provider.ts'
 import { FakeCnbApi, cnbPage, raiseForgeFailure } from './support/fake-cnb-api.ts'
 
@@ -302,6 +303,71 @@ describe('fetch: required and degraded reads', () => {
     expect(snapshot.mergeMethods).toEqual([])
     expect(snapshot.stateChanges).toEqual(['close'])
     expect(snapshot.canRequestReviews).toBe(true)
+  })
+})
+
+describe('fetch: the two commit-status shapes', () => {
+  it('maps the object route when the host answers it', async () => {
+    const api = new FakeCnbApi({ routes: await recordedPull1() })
+
+    const snapshot = snapshotOf(await providerWith(api).fetch([REF], signal()), REF)
+
+    // The recorded object carries no statuses and `state: "success"`; nothing is rolled up.
+    expect(snapshot.checks).toEqual([])
+    expect(snapshot.checksRollup).toBe('none')
+    expect(api.callsTo('pullCommitStatuses')).toHaveLength(1)
+    expect(api.callsTo('commitStatuses')).toHaveLength(0)
+  })
+
+  it('falls back to the array route for the head commit when the object route is unavailable', async () => {
+    const api = syntheticApi([batchItem(1)], {
+      pullCommitStatuses: async () => {
+        throw new CnbApiError('not-found', 'no such route', { status: 404 })
+      },
+      commitStatuses: (_signal, _slug, commitish: string) => [
+        { context: 'ci/build', state: 'success', target_url: 'https://ci.example.invalid/build', commitish },
+        { context: 'ci/test', state: 'pending' },
+      ],
+    })
+
+    const snapshot = snapshotOf(await providerWith(api).fetch([refOf(1)], signal()), refOf(1))
+
+    expect(snapshot.checks).toEqual([
+      {
+        name: 'ci/build',
+        state: 'success',
+        url: 'https://ci.example.invalid/build',
+        workflow: null,
+        startedAt: null,
+        completedAt: null,
+        rerun: null,
+      },
+      {
+        name: 'ci/test',
+        state: 'pending',
+        url: null,
+        workflow: null,
+        startedAt: null,
+        completedAt: null,
+        rerun: null,
+      },
+    ])
+    expect(snapshot.checksRollup).toBe('pending')
+    expect(api.callsTo('commitStatuses')[0]?.args[1]).toBe('a'.repeat(40))
+  })
+
+  it('does not spend a second status read on a rate-limited object route', async () => {
+    const api = syntheticApi([batchItem(1)], {
+      pullCommitStatuses: async () => raiseForgeFailure('rate-limited', 'slow down', 429),
+      commitStatuses: async () => {
+        throw new Error('a rate-limited object read must not fall back to the array route')
+      },
+    })
+
+    const result = await providerWith(api).fetch([refOf(1)], signal())
+
+    expect(failureOf(result, refOf(1))).toEqual({ code: 'rate-limited', message: 'slow down' })
+    expect(api.callsTo('commitStatuses')).toHaveLength(0)
   })
 })
 

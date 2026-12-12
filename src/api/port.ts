@@ -11,8 +11,6 @@
 
 import type {
   CnbAccessLevel,
-  CnbBranch,
-  CnbBranchQuery,
   CnbCommit,
   CnbCommitStatus,
   CnbCompare,
@@ -20,7 +18,6 @@ import type {
   CnbFileContent,
   CnbGitHead,
   CnbMember,
-  CnbMemberAccessLevel,
   CnbMemberQuery,
   CnbMergeRequest,
   CnbMergeResult,
@@ -163,15 +160,6 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<CnbReviewComment>
 
-  /** `PATCH /{repo}/-/pulls/{number}/reviews/{reviewId}`: edit a review's body. */
-  editReviewBody(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewId: string,
-    body: string,
-    signal: AbortSignal,
-  ): Promise<CnbReview>
-
   /** `PUT /{repo}/-/pulls/{number}/merge`: merge with the required style and title. */
   mergePull(
     slug: CnbRepoSlug,
@@ -191,14 +179,6 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<CnbPull>
 
-  /** `DELETE /{repo}/-/pulls/{number}/reviewers`: withdraw review requests. */
-  removeReviewers(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewers: readonly string[],
-    signal: AbortSignal,
-  ): Promise<CnbPull>
-
   /** `GET /{repo}/-/members`: repository members, used for reviewer candidates. */
   listMembers(
     slug: CnbRepoSlug,
@@ -209,16 +189,6 @@ export interface CnbApi {
   /** `GET /{repo}/-/members/access-level`: the signed-in user's privilege on the repository. */
   accessLevel(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbAccessLevel>
 
-  /** `GET /{repo}/-/members/{username}/access-level`: every path and level that grants this user access. */
-  memberAccessLevel(
-    slug: CnbRepoSlug,
-    username: string,
-    signal: AbortSignal,
-  ): Promise<readonly CnbMemberAccessLevel[]>
-
   /** `GET /{repo}/-/git/head`: the default branch. */
   gitHead(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbGitHead>
-
-  /** `GET /{repo}/-/git/branches`: branches with their head commits. */
-  branches(slug: CnbRepoSlug, query: CnbBranchQuery | undefined, signal: AbortSignal): Promise<CnbPage<CnbBranch>>
 }

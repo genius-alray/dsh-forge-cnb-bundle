@@ -41,10 +41,11 @@ import {
   type ReviewVerdict,
 } from '@deepseek-ai/dsh-experimental-forge'
 
-import { asForgeFailure } from './api/failure.js'
+import { CnbApiError, asForgeFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type {
   CnbAccessLevel,
+  CnbCommitStatus,
   CnbPull,
   CnbPullCommitStatuses,
   CnbPullFile,
@@ -288,9 +289,24 @@ function rollupOf(statuses: CnbPullCommitStatuses): ChecksRollup {
   }
 }
 
-/** The statuses object as contract checks; every CNB check is a commit status, so `rerun` is always null. */
-function checksOf(statuses: CnbPullCommitStatuses): readonly ChangeRequestCheck[] {
-  return statuses.statuses.map((status) => ({
+/**
+ * The array endpoint's rollup, computed from the statuses it reports.
+ *
+ * The array carries no aggregate `state`, so the rollup is the host's own precedence: a failure beats a
+ * pending check, which beats a success; no status at all is `none`.
+ */
+function rollupOfArray(statuses: readonly CnbCommitStatus[]): ChecksRollup {
+  if (statuses.length === 0) return 'none'
+  const states = statuses.map((status) => checkStateOf(status.state))
+  if (states.includes('failure')) return 'failure'
+  if (states.includes('pending')) return 'pending'
+  if (states.includes('success')) return 'success'
+  return 'none'
+}
+
+/** One CNB commit status as a contract check; every CNB check is a commit status, so `rerun` is always null. */
+function checkOf(status: CnbCommitStatus): ChangeRequestCheck {
+  return {
     name: status.context,
     state: checkStateOf(status.state),
     url: nonEmpty(status.target_url) ?? null,
@@ -298,7 +314,44 @@ function checksOf(statuses: CnbPullCommitStatuses): readonly ChangeRequestCheck[
     startedAt: null,
     completedAt: null,
     rerun: null,
-  }))
+  }
+}
+
+/** The two CNB status shapes as the contract's checks and rollup. */
+interface CheckRead {
+  readonly items: readonly ChangeRequestCheck[]
+  readonly rollup: ChecksRollup
+}
+
+/** Whether the object route's answer means "this route is not available here", so the array route can be read. */
+function objectRouteUnavailable(error: unknown): boolean {
+  return error instanceof CnbApiError && (error.status === 404 || error.status === 405)
+}
+
+/**
+ * Read the head commit's statuses, handling both CNB shapes.
+ *
+ * `/pulls/{n}/commit-statuses` reports one object with the host's own rollup; `/git/commit-statuses/{sha}`
+ * reports a bare array and carries no aggregate. The object route is read first, and only a host that does
+ * not serve it (404/405) falls back to the array route for the head commit: a rate limit or a timeout must
+ * not double the read.
+ */
+async function readChecks(
+  api: CnbApi,
+  slug: string,
+  number: number,
+  headSha: string,
+  signal: AbortSignal,
+): Promise<CheckRead> {
+  try {
+    const statuses = await api.pullCommitStatuses(slug, number, signal)
+    return { items: statuses.statuses.map(checkOf), rollup: rollupOf(statuses) }
+  } catch (error) {
+    rethrowIfAborted(signal)
+    if (!objectRouteUnavailable(error) || headSha.trim().length === 0) throw error
+  }
+  const statuses = await api.commitStatuses(slug, headSha, signal)
+  return { items: statuses.map(checkOf), rollup: rollupOfArray(statuses) }
 }
 
 /** `GET /settings/pull-request` as the merge methods CNB accepts, in the recorded order. */
@@ -363,7 +416,7 @@ function sumCounts(files: readonly CnbPullFile[]): { readonly additions: number;
 /**
  * Assemble one snapshot from the required reads.
  *
- * @param input the requested ref, the two CNB objects, the file list, the statuses object, the thread count,
+ * @param input the requested ref, the two CNB objects, the file list, the checks read, the thread count,
  * and the repository context.
  * @returns the contract snapshot, or the failure of a read whose counts cannot be stated honestly.
  */
@@ -372,11 +425,11 @@ function snapshotOf(input: {
   readonly pull: CnbPull
   readonly batch: CnbPullSummary
   readonly files: readonly CnbPullFile[]
-  readonly statuses: CnbPullCommitStatuses
+  readonly checks: CheckRead
   readonly threads: ThreadCount
   readonly context: RepositoryContext
 }): ChangeRequestSnapshot | ForgeFailure {
-  const { ref, pull, batch, files, statuses, threads, context } = input
+  const { ref, pull, batch, files, checks, threads, context } = input
   const counts = sumCounts(files)
   if ('code' in counts) return counts
   const state = stateOf(pull)
@@ -409,8 +462,8 @@ function snapshotOf(input: {
     reviewers: reviewersOf(entries),
     reviewersTruncated: false,
     canRequestReviews: context.canWrite,
-    checks: checksOf(statuses),
-    checksRollup: rollupOf(statuses),
+    checks: checks.items,
+    checksRollup: checks.rollup,
     checksTruncated: false,
     canRerunChecks: false,
     unresolvedThreads: threads.unresolved,
@@ -424,7 +477,7 @@ function snapshotOf(input: {
 }
 
 /**
- * Assemble one brief from the batch item and the statuses object.
+ * Assemble one brief from the batch item and the statuses read.
  *
  * The batch endpoint carries no `is_merged` and, in the recorded response, an empty `reviewers` list. The
  * brief is therefore best-effort: a merged request may look `closed`, and an unread review state looks
@@ -433,7 +486,7 @@ function snapshotOf(input: {
 function briefOf(
   ref: ChangeRequestRef,
   item: CnbPullSummary,
-  statuses: CnbPullCommitStatuses,
+  checks: CheckRead,
 ): ChangeRequestBrief {
   const author = nonEmpty(item.author?.username) ?? null
   return {
@@ -445,7 +498,7 @@ function briefOf(
     draft: item.is_wip === true,
     mergeability: mergeabilityOf(item.mergeable_state),
     reviewDecision: reviewDecisionOf(reviewerEntries(item, author)),
-    checksRollup: rollupOf(statuses),
+    checksRollup: checks.rollup,
   }
 }
 
@@ -558,16 +611,17 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
     signal: AbortSignal,
   ): Promise<ChangeRequestSnapshot | ForgeFailure> {
     try {
-      const [pull, files, statuses, reviews] = await Promise.all([
+      const [pull, files, checks, reviews] = await Promise.all([
         api.pull(batch.slug, ref.number, signal),
         api.pullFiles(batch.slug, ref.number, signal),
-        api.pullCommitStatuses(batch.slug, ref.number, signal),
+        // The array route needs a commit; the batch item names the head the caller saw.
+        readChecks(api, batch.slug, ref.number, item.head.sha, signal),
         api.reviews(batch.slug, ref.number, REVIEW_PAGE, signal),
       ])
       rethrowIfAborted(signal)
       const threads = await countThreads(api, batch.slug, ref.number, reviews, maxReviewThreads, signal)
       rethrowIfAborted(signal)
-      return snapshotOf({ ref, pull, batch: item, files, statuses, threads, context })
+      return snapshotOf({ ref, pull, batch: item, files, checks, threads, context })
     } catch (error) {
       rethrowIfAborted(signal)
       return asForgeFailure(error)
@@ -641,8 +695,8 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
       const item = byNumber.get(ref.number)
       if (item === undefined) return [changeRequestKey(ref), notFound(ref)] as const
       try {
-        const statuses = await api.pullCommitStatuses(batch.slug, ref.number, signal)
-        return [changeRequestKey(ref), briefOf(ref, item, statuses)] as const
+        const checks = await readChecks(api, batch.slug, ref.number, item.head.sha, signal)
+        return [changeRequestKey(ref), briefOf(ref, item, checks)] as const
       } catch (error) {
         rethrowIfAborted(signal)
         return [changeRequestKey(ref), asForgeFailure(error)] as const
