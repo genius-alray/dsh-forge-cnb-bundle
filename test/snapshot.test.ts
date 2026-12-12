@@ -251,6 +251,27 @@ describe('fetch: required and degraded reads', () => {
     })
   })
 
+  it('fails the snapshot instead of inventing a missing per-file addition or deletion count', async () => {
+    const recordedFiles = await fixture<readonly CnbPullFile[]>('pull-1-files.json')
+    const first = recordedFiles[0]
+    if (first === undefined) throw new Error('the recorded file list is empty')
+    const api = new FakeCnbApi({
+      routes: await recordedPull1(),
+      handlers: {
+        // CNB omitted the deletion count for one file; summing it as zero would understate the change.
+        pullFiles: async () => [
+          { ...first, additions: 2, deletions: undefined as unknown as number },
+        ],
+      },
+    })
+
+    const failure = failureOf(await providerWith(api).fetch([REF], signal()), REF)
+
+    expect(failure.code).toBe('unavailable')
+    expect(failure.message).toContain('deletions')
+    expect(failure.message).toContain(first.filename)
+  })
+
   it('degrades an access-level failure to no state changes and no review requests, keeping the snapshot', async () => {
     const api = new FakeCnbApi({
       routes: await recordedPull1(),

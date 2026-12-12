@@ -328,11 +328,44 @@ function closedAtOf(pull: CnbPull, batch: CnbPullSummary): string | null {
 }
 
 /**
+ * Sum the per-file line counts, refusing to invent a zero for a count CNB did not report.
+ *
+ * `additions`/`deletions` are not on the merge request object; the file list is the only source. A missing
+ * count is silently understated if it becomes zero, so the whole snapshot fails and names the files instead.
+ */
+function sumCounts(files: readonly CnbPullFile[]): { readonly additions: number; readonly deletions: number } | ForgeFailure {
+  let additions = 0
+  let deletions = 0
+  const missing: string[] = []
+  for (const file of files) {
+    const added = file.additions as number | undefined
+    const deleted = file.deletions as number | undefined
+    if (!Number.isSafeInteger(added) || (added as number) < 0 || !Number.isSafeInteger(deleted) || (deleted as number) < 0) {
+      const fields = [
+        Number.isSafeInteger(added) ? undefined : 'additions',
+        Number.isSafeInteger(deleted) ? undefined : 'deletions',
+      ].filter((field): field is string => field !== undefined)
+      missing.push(`${JSON.stringify(file.filename)} (${fields.join(', ')})`)
+      continue
+    }
+    additions += added as number
+    deletions += deleted as number
+  }
+  if (missing.length > 0) {
+    return {
+      code: 'unavailable',
+      message: `CNB reported no line counts for ${missing.join(', ')}; refusing to sum a partial file list`,
+    }
+  }
+  return { additions, deletions }
+}
+
+/**
  * Assemble one snapshot from the required reads.
  *
  * @param input the requested ref, the two CNB objects, the file list, the statuses object, the thread count,
  * and the repository context.
- * @returns the contract snapshot.
+ * @returns the contract snapshot, or the failure of a read whose counts cannot be stated honestly.
  */
 function snapshotOf(input: {
   readonly ref: ChangeRequestRef
@@ -342,15 +375,15 @@ function snapshotOf(input: {
   readonly statuses: CnbPullCommitStatuses
   readonly threads: ThreadCount
   readonly context: RepositoryContext
-}): ChangeRequestSnapshot {
+}): ChangeRequestSnapshot | ForgeFailure {
   const { ref, pull, batch, files, statuses, threads, context } = input
+  const counts = sumCounts(files)
+  if ('code' in counts) return counts
   const state = stateOf(pull)
   const draft = pull.is_wip === true
   const mergeability = mergeabilityOf(pull.mergeable_state)
   const author = nonEmpty(pull.author?.username) ?? null
   const entries = reviewerEntries(pull, author)
-  const additions = files.reduce((total, file) => total + (Number.isFinite(file.additions) ? file.additions : 0), 0)
-  const deletions = files.reduce((total, file) => total + (Number.isFinite(file.deletions) ? file.deletions : 0), 0)
 
   return {
     ref,
@@ -364,8 +397,8 @@ function snapshotOf(input: {
     headSha: pull.head.sha,
     baseBranch: branchName(pull.base.ref),
     baseSha: pull.base.sha,
-    additions,
-    deletions,
+    additions: counts.additions,
+    deletions: counts.deletions,
     mergeability,
     mergeReady: state === 'open' && !draft && mergeability === 'mergeable' && !isBlocked(pull),
     mergeMethods: context.mergeMethods,
