@@ -1,0 +1,5 @@
+# Installed as a bundle: the profile composes this entry into the plugin tree.
+# The package itself is the provider plugin, so the patch inserts the package.
+- insert:
+    - id: forge-cnb
+      name: '@local/dsh-forge-cnb-bundle'
