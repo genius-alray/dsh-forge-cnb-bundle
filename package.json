@@ -31,7 +31,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:home": "node scripts/verify-home.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",
