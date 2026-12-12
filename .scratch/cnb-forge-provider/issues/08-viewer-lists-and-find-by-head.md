@@ -155,6 +155,22 @@ verify:viewer: viewer lists and findByHead match the recorded truth
     与本文件。默认分支先读、fork 跳过、无 token/传输失败抛出，均按契约与工单。
 11. **诊断记录只覆盖最近一次**：见"失败隔离的取舍"的已知局限；09 需要逐仓库状态时应即时消费。
 
+### 合并
+
+`git merge feat/cnb-forge-provider --no-edit` 时有 3 个文件冲突（feat 已前进到票 04 的合并，带进票 03/04/11），
+按 union 解决：
+
+- `package.json`：保留本票的 `verify:viewer`，同时保留 feat 的 `verify:activity`/`verify:diff`/`verify:review`。
+- `src/index.ts`：`build()` 同时传 `watchRepos`/`maxViewerItems`（本票）与 `maxFiles`（票 03）。
+- `src/provider.ts`：同时保留 `createViewerReader`/`createHeadFinder` 与 feat 的 `createDescriptionReader`
+  （票 11）、`createDiffReader`（票 03）、`createReviewReader`（票 04）；`findByHead` 用本票的 `createHeadFinder`。
+  票 03 已用 `diffs.diff`/`diffs.fileText` 等替换原来的 diff/fileText stub，合并后没有重复成员，只剩
+  `markReady`/`merge`（票 07）的 honest stub。
+
+合并后重跑全部门禁：`npm run typecheck` 干净；`npm test` **12 files, 219 tests passed**（本票 28 个 viewer 测试全绿）；
+`npm run build` 干净；`npm run verify:home` `verify:home OK`；`npm run verify:viewer` 真机复查仍命中
+`findByHead(feat/probe) -> #1`、`findByHead(main) -> nothing`、open authored 含 PR #1。
+
 ### 给 09/10 的风险
 
 - **09（GUI 配置页/凭据）**：`viewer` 是否存在完全取决于 `watchRepos` 是否为空——配置页保存空列表时必须让 volatile
