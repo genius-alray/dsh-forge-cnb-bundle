@@ -68,21 +68,21 @@ describe('provider metadata', () => {
 })
 
 describe('honest stubs', () => {
-  it('returns failed (not unsupported) from markReady, naming ticket 07', async () => {
+  it('returns failed (not unsupported) from markReady, because is_wip is read-only', async () => {
     const provider = providerOn()
     const failure = await provider.markReady(ref, signal())
 
     expect(failure).toMatchObject({ code: 'failed' })
-    expect(failure?.message).toContain('ticket 07')
     expect(failure?.message).toContain('is_wip')
+    expect(failure?.message).toContain('read-only')
   })
 
-  it('returns failed from merge, naming ticket 07', async () => {
+  it('wires the ticket 07 actions instead of leaving stubs', () => {
     const provider = providerOn()
-    const failure = await provider.merge(ref, { method: 'squash', headSha: 'a'.repeat(40) }, signal())
 
-    expect(failure).toMatchObject({ code: 'failed' })
-    expect(failure?.message).toContain('ticket 07')
+    expect(provider.merge).toBeTypeOf('function')
+    expect(provider.changeState).toBeTypeOf('function')
+    expect(provider.requestReviews).toBeTypeOf('function')
   })
 
   it('returns unavailable from diff and fileText, naming ticket 03', async () => {

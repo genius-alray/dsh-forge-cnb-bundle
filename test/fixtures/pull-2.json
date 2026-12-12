@@ -1,0 +1,45 @@
+{
+  "number": "2",
+  "state": "open",
+  "title": "chore: ticket 07 fixture anchor",
+  "body": "Throwaway PR for ticket 07 destructive verification (close -> reopen -> merge). Keep open and untouched until that ticket runs.",
+  "author": {
+    "username": "alray",
+    "nickname": "Alray",
+    "email": "scrubbed@example.invalid",
+    "is_npc": false
+  },
+  "reviewers": [],
+  "labels": [],
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "dab181f86189fa91bc21e4fd0852e202719771ca",
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  },
+  "head": {
+    "ref": "refs/heads/feat/ticket-07-fixture",
+    "sha": "af489edb823c4e7005e4134acd0f155545cea682",
+    "repo": {
+      "id": "2131614444518453248",
+      "name": "dsh-lab",
+      "path": "alray-lab/dsh-lab",
+      "web_url": "https://cnb.cool/alray-lab/dsh-lab"
+    }
+  },
+  "blocked_on": "unblocked",
+  "merged_by": {
+    "is_npc": false
+  },
+  "mergeable_state": "mergeable",
+  "closed_at": "",
+  "is_wip": false,
+  "is_merged": false,
+  "is_force_merged": false,
+  "ban": false,
+  "statuses": {}
+}

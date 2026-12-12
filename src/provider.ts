@@ -18,6 +18,7 @@ import type {
 
 import type { CnbApi } from './api/port.js'
 import { createHttpCnbApi } from './api/http.js'
+import { createActionHandler } from './actions.js'
 import type { CredentialsServiceLike } from './credentials.js'
 import { resolveCnbToken } from './credentials.js'
 import {
@@ -80,14 +81,6 @@ function notYet(what: string, ticket: string): ForgeFailure {
   }
 }
 
-/** A required action this ticket does not implement yet. `ForgeActionFailure` has no `unsupported`. */
-function notYetAction(what: string, ticket: string): ForgeActionFailure {
-  return {
-    code: 'failed',
-    message: `forge-cnb: ${what} is not implemented yet; ${ticket}`,
-  }
-}
-
 /** A one-line message for a thrown value. */
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -129,6 +122,14 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
     maxReviewThreads: deps.maxReviewThreads ?? 500,
+  })
+
+  // The write actions share the same token path. `merge` reads the head immediately before its PUT because
+  // CNB's merge route has no expected-sha parameter; `changeState` and `requestReviews` verify the host's
+  // answer instead of trusting the status code.
+  const actions = createActionHandler({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
   })
 
   const provider: ForgeProvider = {
@@ -230,13 +231,16 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
       return {
         code: 'failed',
-        message: 'CNB has no writable draft flag (is_wip is read-only); ticket 07 keeps "ready" unavailable',
+        message: 'CNB has no writable draft flag (is_wip is read-only); "ready" stays unavailable',
       }
     },
 
-    async merge(_ref: ChangeRequestRef, _request, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
-      return notYetAction('merge', 'ticket 07 (merge and state change) provides it')
-    },
+    // ----- write actions (ticket 07) -------------------------------------
+    merge: actions.merge,
+
+    changeState: actions.changeState,
+
+    requestReviews: actions.requestReviews,
 
     async diff(_ref: ChangeRequestRef, _headSha: string, _signal: AbortSignal): Promise<string | ForgeFailure> {
       return notYet('diff (unified patch)', 'ticket 03 provides it')
@@ -260,9 +264,13 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     //   ticket 04  readReview
     //   ticket 05  addComment, submitReview
     //   ticket 06  writeReview
-    //   ticket 07  merge, changeState (and keeps markReady unavailable)
+    //   ticket 07  merge, changeState, requestReviews (and keeps markReady unavailable) — done
     //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
     //   ticket 11  readDescription, readActivity, reviewerCandidates
+    //
+    // NOTE: the registry dispatches `requestReviews` only when `reviewerCandidates` also exists. Ticket 11
+    // adds that member; until then the action works when called on the provider directly (and in the
+    // verify:actions acceptance) but the registry reports "requests no reviews".
     // ---------------------------------------------------------------------
   }
 
