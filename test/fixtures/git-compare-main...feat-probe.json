@@ -1,0 +1,193 @@
+{
+  "base_commit": {
+    "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:22+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:22+08:00"
+      },
+      "message": "chore: init\n",
+      "tree": {
+        "sha": "ad18e867c7f066e4e0315b752074c1bdaf900553"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "",
+        "signature": "",
+        "payload": "",
+        "verified_at": ""
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": []
+  },
+  "merge_base_commit": {
+    "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:22+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:22+08:00"
+      },
+      "message": "chore: init\n",
+      "tree": {
+        "sha": "ad18e867c7f066e4e0315b752074c1bdaf900553"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "",
+        "signature": "",
+        "payload": "",
+        "verified_at": ""
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": []
+  },
+  "head_commit": {
+    "sha": "b7fe22b261993a2c02c0529f496f9895c86ec246",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:39+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:39+08:00"
+      },
+      "message": "feat: add probe files\n",
+      "tree": {
+        "sha": "162ba2b1303ed85a73b2316a9c31d3aa27ff3cb4"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "",
+        "signature": "",
+        "payload": "",
+        "verified_at": ""
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745"
+      }
+    ]
+  },
+  "commits": [
+    {
+      "sha": "b7fe22b261993a2c02c0529f496f9895c86ec246",
+      "commit": {
+        "author": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:01:39+08:00"
+        },
+        "committer": {
+          "name": "alray",
+          "email": "scrubbed@example.invalid",
+          "date": "2026-12-12T13:01:39+08:00"
+        },
+        "message": "feat: add probe files\n",
+        "tree": {
+          "sha": "162ba2b1303ed85a73b2316a9c31d3aa27ff3cb4"
+        },
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "",
+          "signature": "",
+          "payload": "",
+          "verified_at": ""
+        }
+      },
+      "author": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "committer": {
+        "username": "alray",
+        "nickname": "Alray",
+        "email": "scrubbed@example.invalid",
+        "is_npc": false
+      },
+      "parents": [
+        {
+          "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745"
+        }
+      ]
+    }
+  ],
+  "total_commits": 1,
+  "files": [
+    {
+      "path": "src/a.txt",
+      "name": "a.txt",
+      "mode": "100644",
+      "status": "add",
+      "additions": 4,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,4 @@\n+alpha\n+beta\n+gamma\n+delta\n"
+    },
+    {
+      "path": "src/b.txt",
+      "name": "b.txt",
+      "mode": "100644",
+      "status": "add",
+      "additions": 2,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,2 @@\n+one\n+two\n"
+    }
+  ]
+}

@@ -2,16 +2,16 @@
  * The CNB `ForgeProvider`: identity and readiness now, with every other member present so the package
  * type-checks and the registry can dispatch.
  *
- * This ticket deliberately ships the complete transport (`src/api/`) and the provider's identity and
- * readiness halves. Later tickets add their own member objects at the `WIRING` marker below; they do not
- * touch the transport. A member this ticket cannot implement honestly returns a failure that names the
+ * The provider ships the complete transport (`src/api/`) plus the member halves earlier tickets built: identity
+ * and readiness (ticket 01), merge request snapshots (ticket 02), and the diff, file text, commit, compare,
+ * and merge-base reads (ticket 03). Later tickets add their own member objects at the `WIRING` marker below;
+ * they do not touch the transport. A member no ticket has implemented honestly returns a failure naming the
  * ticket that will, and never fabricates data.
  */
 
 import type {
   ChangeRequestRef,
   ForgeActionFailure,
-  ForgeFailure,
   ForgeProvider,
   ForgeRepository,
 } from '@deepseek-ai/dsh-experimental-forge'
@@ -31,6 +31,7 @@ import {
 } from './identity.js'
 import { probeReadiness } from './readiness.js'
 import { createSnapshotReader } from './snapshot.js'
+import { createDiffReader } from './diff.js'
 
 /** Everything `createProvider` needs; `index.ts` supplies the live configuration, tests supply fakes. */
 export interface ProviderDeps {
@@ -48,6 +49,8 @@ export interface ProviderDeps {
   readonly briefBatchSize?: number
   /** Most review comments one snapshot reads while counting review threads. */
   readonly maxReviewThreads?: number
+  /** Most changed files one diff read assembles. */
+  readonly maxFiles?: number
   /** Environment for token resolution; defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>
   /** Home directory for `~/.cnb/token`; defaults to the OS home. */
@@ -73,14 +76,6 @@ export function viewerLoginOf(provider: ForgeProvider): string | null {
   return VIEWERS.get(provider) ?? null
 }
 
-/** A required read this ticket does not implement yet, naming the ticket that will. */
-function notYet(what: string, ticket: string): ForgeFailure {
-  return {
-    code: 'unavailable',
-    message: `forge-cnb: ${what} is not implemented yet; ${ticket}`,
-  }
-}
-
 /** A required action this ticket does not implement yet. `ForgeActionFailure` has no `unsupported`. */
 function notYetAction(what: string, ticket: string): ForgeActionFailure {
   return {
@@ -98,7 +93,7 @@ function messageOf(error: unknown): string {
  * Assemble the provider.
  *
  * @param deps live configuration and injectable seams.
- * @returns a `ForgeProvider` whose identity and readiness members work and whose other members are honest stubs.
+ * @returns a `ForgeProvider` whose implemented members work and whose remaining members are honest stubs.
  */
 export function createProvider(deps: ProviderDeps): ForgeProvider {
   const served = new Set(deps.hosts.map((host) => host.trim().toLowerCase()).filter((host) => host.length > 0))
@@ -137,6 +132,14 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
   const descriptions = createDescriptionReader({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
+  })
+
+  // The diff reader owns `diff` and the file/commit reads: one `pull` to confirm the head, one `compare` for
+  // the patch, and never `/pulls/{n}/files` (its filenames are basenames).
+  const diffs = createDiffReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+    maxFiles: deps.maxFiles ?? 3_000,
   })
 
   const provider: ForgeProvider = {
@@ -208,6 +211,17 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
 
     reviewerCandidates: descriptions.reviewerCandidates,
 
+    // ----- diff and file reads (ticket 03) -------------------------------
+    diff: diffs.diff,
+
+    compare: diffs.compare,
+
+    mergeBase: diffs.mergeBase,
+
+    fileText: diffs.fileText,
+
+    commits: diffs.commits,
+
     // ----- honest stubs until their tickets land -------------------------
 
     async findByHead(
@@ -253,25 +267,11 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
       return notYetAction('merge', 'ticket 07 (merge and state change) provides it')
     },
 
-    async diff(_ref: ChangeRequestRef, _headSha: string, _signal: AbortSignal): Promise<string | ForgeFailure> {
-      return notYet('diff (unified patch)', 'ticket 03 provides it')
-    },
-
-    async fileText(
-      _ref: ChangeRequestRef,
-      _commit: string,
-      _path: string,
-      _signal: AbortSignal,
-    ): Promise<string | ForgeFailure> {
-      return notYet('fileText', 'ticket 03 (unified diff, files, and commits) provides it')
-    },
-
     // ---------------------------------------------------------------------
     // WIRING — later tickets spread their own member objects here. They must
     // not edit src/api/: the transport is complete.
     //
     //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
-    //   ticket 03  diff, commits, compare, mergeBase, fileText
     //   ticket 04  readReview
     //   ticket 05  addComment, submitReview
     //   ticket 06  writeReview
