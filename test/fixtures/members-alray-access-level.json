@@ -1,0 +1,10 @@
+[
+  {
+    "path": "alray-lab",
+    "access_level": "Owner"
+  },
+  {
+    "path": "alray-lab/dsh-lab",
+    "access_level": "Owner"
+  }
+]
