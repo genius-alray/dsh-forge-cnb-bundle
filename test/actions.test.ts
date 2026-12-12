@@ -160,6 +160,25 @@ describe('merge: the head guard', () => {
     expect(failure).toEqual({ code: 'failed', message: 'pull not found' })
     expect(api.callsTo('mergePull')).toHaveLength(0)
   })
+
+  it('refuses to merge a merge request that reports no head, instead of crashing', async () => {
+    const pull = await pull2()
+    const { head: _head, ...headless } = pull
+    const api = new FakeCnbApi({
+      routes: { pull: headless as CnbPull, mergePull: await fixture('write-merge-squash-200.json') },
+    })
+
+    const failure = actionFailureOf(await providerWith(api).merge(
+      REF,
+      { method: 'squash', headSha: HEAD_SHA },
+      signal(),
+    ))
+
+    expect(failure.code).toBe('failed')
+    expect(failure.message).toContain('head')
+    // No head can be confirmed, so the only honest answer is a refusal before the write.
+    expect(api.callsTo('mergePull')).toHaveLength(0)
+  })
 })
 
 describe('merge: server refusals', () => {
