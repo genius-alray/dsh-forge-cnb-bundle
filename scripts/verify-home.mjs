@@ -15,8 +15,9 @@
  *                      `headless-runner` row disabled, so no model call can happen. `probe/index.mjs` is inserted by
  *                      the overlay, reads `ctx.forge`, prints `PROBE` lines, and exits with a probe-chosen code.
  *   5. assert          The `PROBE` lines (not dsh's exit code, which stays 0 even when a plugin import fails) must show
- *                      that `forge-cnb` mounted and that the registry answers; `~/.dsh/profiles` must be byte-identical
- *                      to the snapshot taken before stage 1.
+ *                      that `forge-cnb` mounted and that the registry answers; and the real `~/.dsh/profiles` must
+ *                      still have the same profiles with the same `package.json`/`cordis.patch.yml` as before stage 1.
+ *                      Session and cache files a live DSH writes there are not the harness's side effect.
  *
  * The probe reports the registered provider metadata (`forge`, `label`, `changeRequestNoun`, and the hosts its
  * `repositoryFromRemote` mapping proves) plus one contract output. Ticket 00 has no cnb provider yet, so a normal run
@@ -51,7 +52,7 @@ import {
   failure,
   formatFailure,
   realDshHome,
-  snapshotTree,
+  snapshotProfiles,
   success,
 } from './lib/verify-home.mjs'
 
@@ -268,7 +269,7 @@ async function main() {
   const isolation = checkIsolation({ throwawayHome: throwaway, realHome })
   if (!isolation.ok) return report(isolation)
 
-  const before = await snapshotTree(profilesDir)
+  const before = await snapshotProfiles(profilesDir)
   await rm(throwaway, { recursive: true, force: true })
   await mkdir(throwaway, { recursive: true })
   const env = childEnvironment(throwaway)
@@ -297,7 +298,7 @@ async function main() {
     }
     progress(probes)
 
-    const after = await snapshotTree(profilesDir)
+    const after = await snapshotProfiles(profilesDir)
     const sideEffects = evaluateSideEffects(before, after, { label: profilesDir })
     if (!sideEffects.ok) return report(sideEffects)
     progress(sideEffects)
