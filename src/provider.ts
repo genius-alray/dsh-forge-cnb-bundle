@@ -18,6 +18,7 @@ import type {
 
 import type { CnbApi } from './api/port.js'
 import { createHttpCnbApi } from './api/http.js'
+import { createActionHandler } from './merge-state.js'
 import type { CredentialsServiceLike } from './credentials.js'
 import { resolveCnbToken } from './credentials.js'
 import { createDescriptionReader } from './description.js'
@@ -76,14 +77,6 @@ const VIEWERS = new WeakMap<ForgeProvider, string | null>()
  */
 export function viewerLoginOf(provider: ForgeProvider): string | null {
   return VIEWERS.get(provider) ?? null
-}
-
-/** A required action this ticket does not implement yet. `ForgeActionFailure` has no `unsupported`. */
-function notYetAction(what: string, ticket: string): ForgeActionFailure {
-  return {
-    code: 'failed',
-    message: `forge-cnb: ${what} is not implemented yet; ${ticket}`,
-  }
 }
 
 /** A one-line message for a thrown value. */
@@ -155,6 +148,14 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
   // Writes share the same token path and transport as reads. `write.ts` owns the head guard and the write-failure
   // vocabulary; tickets 06/07 reuse `guardHead` from `actions.ts` rather than copying it.
   const writes = createWriteReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+  })
+
+  // The write actions share the same token path. `merge` reads the head immediately before its PUT because
+  // CNB's merge route has no expected-sha parameter; `changeState` and `requestReviews` verify the host's
+  // answer instead of trusting the status code.
+  const actions = createActionHandler({
     apiForToken: apiFor,
     resolveToken: resolveTokenFor,
   })
@@ -284,13 +285,16 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     async markReady(_ref: ChangeRequestRef, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
       return {
         code: 'failed',
-        message: 'CNB has no writable draft flag (is_wip is read-only); ticket 07 keeps "ready" unavailable',
+        message: 'CNB has no writable draft flag (is_wip is read-only); "ready" stays unavailable',
       }
     },
 
-    async merge(_ref: ChangeRequestRef, _request, _signal: AbortSignal): Promise<ForgeActionFailure | undefined> {
-      return notYetAction('merge', 'ticket 07 (merge and state change) provides it')
-    },
+    // ----- write actions (ticket 07) -------------------------------------
+    merge: actions.merge,
+
+    changeState: actions.changeState,
+
+    requestReviews: actions.requestReviews,
 
     // ---------------------------------------------------------------------
     // WIRING — later tickets spread their own member objects here. They must
@@ -299,8 +303,13 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     //   ticket 02  fetch, fetchBriefs, snapshotBatchSize, briefBatchSize
     //   ticket 04  readReview
     //   ticket 06  writeReview
-    //   ticket 07  merge, changeState (and keeps markReady unavailable)
+    //   ticket 07  merge, changeState, requestReviews (and keeps markReady unavailable) — done
     //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
+    //   ticket 11  readDescription, readActivity, reviewerCandidates
+    //
+    // NOTE: the registry dispatches `requestReviews` only when `reviewerCandidates` also exists. Ticket 11
+    // adds that member; until then the action works when called on the provider directly (and in the
+    // verify:actions acceptance) but the registry reports "requests no reviews".
     // ---------------------------------------------------------------------
   }
 
