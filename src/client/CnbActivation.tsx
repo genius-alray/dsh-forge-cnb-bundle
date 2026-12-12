@@ -2,8 +2,8 @@
  * The `plugins.bundle.activation` entry: guidance shown after the user enables CNB from the Plugins page.
  *
  * The Plugins owner raises activation only for a user-requested enablement (the list switch, a detail-page switch, or
- * **Enable now** after an install), never for a bundle that a profile or a previous run already had on (research
- * §2.3). This card then carries the "already configured ⇒ never shows" half:
+ * **Enable now** after an install), never for a bundle that a profile or a previous run already had on. This
+ * card then carries the "already configured ⇒ never shows" half:
  *
  *   - `watchRepos` comes live from the same `ConfigForm` the settings page edits;
  *   - the token's presence is re-read through `remote.credentials` on mount and whenever the settings revision moves,

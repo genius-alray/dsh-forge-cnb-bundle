@@ -12,9 +12,9 @@ import {
   failure,
   formatFailure,
   realDshHome,
-  snapshotTree,
+  snapshotProfiles,
 } from '../scripts/lib/verify-home.mjs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -308,51 +308,76 @@ describe('evaluateObservation', () => {
   })
 })
 
-describe('snapshotTree and evaluateSideEffects', () => {
-  it('detects a write under the snapshot directory, so the side-effect assertion cannot pass vacuously', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'verify-home-snapshot-'))
+describe('snapshotProfiles and evaluateSideEffects', () => {
+  /** A throwaway `profiles/` root with one complete profile. */
+  async function profileHome(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'verify-home-profiles-'))
+    await mkdir(join(dir, 'verify'), { recursive: true })
+    await writeFile(join(dir, 'verify', 'package.json'), '{"name":"dsh-profile-verify"}\n')
+    await writeFile(join(dir, 'verify', 'cordis.patch.yml'), '- id: forge\n')
+    return dir
+  }
+
+  it('detects an added profile, so the side-effect assertion cannot pass vacuously', async () => {
+    const dir = await profileHome()
     try {
-      await writeFile(join(dir, 'one.txt'), 'one')
-      const before = await snapshotTree(dir)
-      expect(before.entries).toHaveLength(1)
+      const before = await snapshotProfiles(dir)
+      await mkdir(join(dir, 'extra'))
+      const after = await snapshotProfiles(dir)
 
-      await writeFile(join(dir, 'two.txt'), 'two')
-      const after = await snapshotTree(dir)
       expect(after.hash).not.toBe(before.hash)
-      expect(diffSnapshots(before, after)).toEqual(['added: two.txt'])
-
+      expect(diffSnapshots(before, after)).toEqual(['added: extra'])
       const result = evaluateSideEffects(before, after, { label: '~/.dsh/profiles' })
       expect(result.ok).toBe(false)
       expect(result.stage).toBe('assert')
-      expect(result.actual).toContain('added: two.txt')
+      expect(result.actual).toContain('added: extra')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  it('reports modification and removal paths', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'verify-home-snapshot-'))
+  it('detects a changed profile manifest and a removed profile', async () => {
+    const dir = await profileHome()
     try {
-      await writeFile(join(dir, 'keep.txt'), 'one')
-      await writeFile(join(dir, 'gone.txt'), 'x')
-      const before = await snapshotTree(dir)
+      await mkdir(join(dir, 'gone'))
+      await writeFile(join(dir, 'gone', 'package.json'), '{}\n')
+      const before = await snapshotProfiles(dir)
 
-      await writeFile(join(dir, 'keep.txt'), 'two')
-      await rm(join(dir, 'gone.txt'))
-      const after = await snapshotTree(dir)
+      await writeFile(join(dir, 'verify', 'package.json'), '{"name":"changed"}\n')
+      await rm(join(dir, 'gone'), { recursive: true })
+      const after = await snapshotProfiles(dir)
 
-      expect(diffSnapshots(before, after).sort()).toEqual(['changed: keep.txt', 'removed: gone.txt'])
+      expect(diffSnapshots(before, after).sort()).toEqual([
+        'changed: verify/package.json',
+        'removed: gone',
+        'removed: gone/package.json',
+      ])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  it('passes when nothing under the directory changed', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'verify-home-snapshot-'))
+  it('ignores session and cache files a live dsh writes inside a profile', async () => {
+    const dir = await profileHome()
     try {
-      await writeFile(join(dir, 'one.txt'), 'one')
-      const before = await snapshotTree(dir)
-      const after = await snapshotTree(dir)
+      const before = await snapshotProfiles(dir)
+      await writeFile(join(dir, 'verify', 'session.json'), '{"messages":[]}\n')
+      await mkdir(join(dir, 'verify', 'node_modules'), { recursive: true })
+      await writeFile(join(dir, 'verify', 'node_modules', 'cache.json'), 'x')
+      const after = await snapshotProfiles(dir)
+
+      expect(after.hash).toBe(before.hash)
+      expect(evaluateSideEffects(before, after, { label: '~/.dsh/profiles' }).ok).toBe(true)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('passes when the profiles and their manifests are unchanged', async () => {
+    const dir = await profileHome()
+    try {
+      const before = await snapshotProfiles(dir)
+      const after = await snapshotProfiles(dir)
       const result = evaluateSideEffects(before, after, { label: '~/.dsh/profiles' })
       expect(result.ok).toBe(true)
       expect(result.message).toContain('~/.dsh/profiles unchanged')
@@ -362,7 +387,7 @@ describe('snapshotTree and evaluateSideEffects', () => {
   })
 
   it('treats a missing directory as an empty tree rather than an error', async () => {
-    const snapshot = await snapshotTree(join(tmpdir(), `verify-home-does-not-exist-${process.pid}`))
+    const snapshot = await snapshotProfiles(join(tmpdir(), `verify-home-does-not-exist-${process.pid}`))
     expect(snapshot.entries).toEqual([])
   })
 })

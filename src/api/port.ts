@@ -2,8 +2,8 @@
  * The CNB transport port: the provider's only external seam.
  *
  * Every method names the repository it acts on, takes an `AbortSignal`, and returns decoded JSON as
- * `src/api/types.ts` declares it. There is deliberately no generic `request`: a later ticket that needs
- * a new CNB capability adds a typed method here instead of reaching around the transport.
+ * `src/api/types.ts` declares it. There is deliberately no generic `request`: a new CNB capability adds a
+ * typed method here instead of reaching around the transport.
  *
  * Errors are thrown as {@link CnbApiError} from `failure.ts`; the provider is the only place that turns
  * one into a `ForgeFailure` because read and write paths use different contract vocabularies.
@@ -11,15 +11,13 @@
 
 import type {
   CnbAccessLevel,
-  CnbBranch,
-  CnbBranchQuery,
   CnbCommit,
   CnbCommitStatus,
   CnbCompare,
   CnbConversationComment,
+  CnbFileContent,
   CnbGitHead,
   CnbMember,
-  CnbMemberAccessLevel,
   CnbMemberQuery,
   CnbMergeRequest,
   CnbMergeResult,
@@ -98,8 +96,8 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<readonly CnbCommitStatus[]>
 
-  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`: the file text, base64-decoded by the transport. */
-  contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<string>
+  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`: CNB's entry type plus the base64-decoded text. */
+  contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<CnbFileContent>
 
   /** `GET /{repo}/-/pulls/{number}/comments`: conversation comments. */
   conversationComments(
@@ -162,15 +160,6 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<CnbReviewComment>
 
-  /** `PATCH /{repo}/-/pulls/{number}/reviews/{reviewId}`: edit a review's body. */
-  editReviewBody(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewId: string,
-    body: string,
-    signal: AbortSignal,
-  ): Promise<CnbReview>
-
   /** `PUT /{repo}/-/pulls/{number}/merge`: merge with the required style and title. */
   mergePull(
     slug: CnbRepoSlug,
@@ -190,14 +179,6 @@ export interface CnbApi {
     signal: AbortSignal,
   ): Promise<CnbPull>
 
-  /** `DELETE /{repo}/-/pulls/{number}/reviewers`: withdraw review requests. */
-  removeReviewers(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewers: readonly string[],
-    signal: AbortSignal,
-  ): Promise<CnbPull>
-
   /** `GET /{repo}/-/members`: repository members, used for reviewer candidates. */
   listMembers(
     slug: CnbRepoSlug,
@@ -208,16 +189,6 @@ export interface CnbApi {
   /** `GET /{repo}/-/members/access-level`: the signed-in user's privilege on the repository. */
   accessLevel(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbAccessLevel>
 
-  /** `GET /{repo}/-/members/{username}/access-level`: every path and level that grants this user access. */
-  memberAccessLevel(
-    slug: CnbRepoSlug,
-    username: string,
-    signal: AbortSignal,
-  ): Promise<readonly CnbMemberAccessLevel[]>
-
   /** `GET /{repo}/-/git/head`: the default branch. */
   gitHead(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbGitHead>
-
-  /** `GET /{repo}/-/git/branches`: branches with their head commits. */
-  branches(slug: CnbRepoSlug, query: CnbBranchQuery | undefined, signal: AbortSignal): Promise<CnbPage<CnbBranch>>
 }

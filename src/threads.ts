@@ -40,13 +40,14 @@ import type {
 
 import { asActionFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
-import type { CnbPage, CnbReview, CnbReviewComment } from './api/types.js'
+import type { CnbReviewComment } from './api/types.js'
 import {
   type WriteDeps,
   guardHead,
-  rethrowIfAborted,
   writeFailure,
 } from './actions.js'
+import { walkReviewComments } from './review-threads.js'
+import { rethrowIfAborted } from './support.js'
 
 /** One CNB page; the transport clamps a larger `page_size` to this. */
 const PAGE_SIZE = 100
@@ -57,7 +58,7 @@ export interface ThreadWriterOptions extends WriteDeps {
   readonly maxReviewThreads: number
 }
 
-/** The single member this ticket adds to the provider. */
+/** The single member this module adds to the provider. */
 export interface ThreadWriter {
   /** Reply to a thread or edit a review comment, once, at the head the user saw. */
   writeReview(
@@ -94,12 +95,6 @@ interface MissingComment {
   readonly truncated: boolean
 }
 
-/** Recordings reused inside one write call, so resolving a second id would not repeat a read. */
-interface CommentSearchCache {
-  reviews?: CnbPage<CnbReview>
-  readonly comments: Map<string, CnbPage<CnbReviewComment>>
-}
-
 /**
  * Find the review that owns one comment.
  *
@@ -115,53 +110,28 @@ async function locateComment(
   commentId: string,
   budget: number,
   signal: AbortSignal,
-  cache: CommentSearchCache,
 ): Promise<LocatedComment | MissingComment> {
-  if (cache.reviews === undefined) {
-    cache.reviews = await api.reviews(
-      slug,
-      number,
-      { pageSize: PAGE_SIZE, maxItems: Math.max(budget, 1) + 1 },
-      signal,
-    )
-  }
-  const reviews = cache.reviews
-  let truncated = reviews.items.length > budget
-    || (reviews.total !== null && reviews.total > reviews.items.length)
-    || reviews.truncated
-  let remaining = Math.max(budget, 0)
-  for (const review of reviews.items.slice(0, Math.max(budget, 0))) {
-    if (remaining <= 0) {
-      truncated = true
-      break
-    }
-    let page = cache.comments.get(review.id)
-    if (page === undefined) {
-      page = await api.reviewComments(
-        slug,
-        number,
-        review.id,
-        { pageSize: PAGE_SIZE, maxItems: remaining + 1 },
-        signal,
-      )
-      cache.comments.set(review.id, page)
-    }
-    // A transport asked for `remaining + 1` items returns one past the budget to prove the budget was hit;
-    // that extra comment is evidence of truncation, never a write target.
-    const comment = page.items.slice(0, remaining).find((item) => item.id === commentId)
-    if (comment !== undefined) return { found: true, reviewId: review.id, comment }
-    if (page.items.length > remaining || (page.total !== null && page.total > page.items.length)) {
-      truncated = true
-      remaining = 0
-      break
-    }
-    remaining -= page.items.length
-    if (page.total === null && page.truncated) {
-      truncated = true
-      break
-    }
-  }
-  return { found: false, truncated }
+  const reviews = await api.reviews(
+    slug,
+    number,
+    { pageSize: PAGE_SIZE, maxItems: Math.max(budget, 1) + 1 },
+    signal,
+  )
+  const walk = await walkReviewComments({
+    api,
+    slug,
+    number,
+    reviews,
+    maxComments: budget,
+    maxReviews: budget,
+    signal,
+    findCommentId: commentId,
+  })
+  // A transport asked for `remaining + 1` items returns one past the budget to prove the budget was hit;
+  // the walk keeps only the budget, so that extra comment is evidence of truncation, never a write target.
+  const located = walk.comments.find((entry) => entry.comment.id === commentId)
+  if (located === undefined) return { found: false, truncated: walk.truncated }
+  return { found: true, reviewId: located.reviewId, comment: located.comment }
 }
 
 /** A failure that names what could not be found, and says no write followed it. */
@@ -204,7 +174,6 @@ export function createThreadWriter(options: ThreadWriterOptions): ThreadWriter {
         commentId,
         options.maxReviewThreads,
         signal,
-        { comments: new Map() },
       )
     } catch (error) {
       rethrowIfAborted(signal)

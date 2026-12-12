@@ -56,7 +56,8 @@ describe('addComment', () => {
     ])
   })
 
-  it('reports a 403 as unauthenticated with cnb\'s own text, and never retries', async () => {
+  it('reports a 403 as failed with cnb\'s own text, and never retries', async () => {
+    // SPEC:100 — a write 403 is a capability refusal, not a rejected credential; only 401 is unauthenticated.
     const errmsg = 'Forbidden: you cannot comment on this merge request'
     const api = new FakeCnbApi({
       handlers: {
@@ -69,7 +70,24 @@ describe('addComment', () => {
 
     const failure = await provider.addComment!(REF, 'rejected', signal())
 
-    expect(failure).toStrictEqual({ code: 'unauthenticated', message: errmsg })
+    expect(failure).toStrictEqual({ code: 'failed', message: errmsg })
+    expect(api.callsTo('createConversationComment')).toHaveLength(1)
+  })
+
+  it('keeps 401 as unauthenticated, and never retries', async () => {
+    const message = 'bad credentials'
+    const api = new FakeCnbApi({
+      handlers: {
+        createConversationComment: () => {
+          throw new CnbApiError('unauthenticated', message, { status: 401 })
+        },
+      },
+    })
+    const provider = providerWith(api)
+
+    const failure = await provider.addComment!(REF, 'rejected', signal())
+
+    expect(failure).toStrictEqual({ code: 'unauthenticated', message })
     expect(api.callsTo('createConversationComment')).toHaveLength(1)
   })
 

@@ -10,8 +10,7 @@ import type {
 import type { CnbApi } from '../src/api/port.js'
 import { CnbApiError } from '../src/api/failure.ts'
 import type { CnbPullSummary } from '../src/api/types.ts'
-import { createProvider } from '../src/provider.ts'
-import { lastViewerFailure, resetViewerFailure } from '../src/viewer.ts'
+import { createProvider, type CnbProvider } from '../src/provider.ts'
 import { apply, Config } from '../src/index.ts'
 import { FakeCnbApi, cnbPage, raiseForgeFailure } from './support/fake-cnb-api.ts'
 
@@ -33,7 +32,7 @@ interface ProviderOptions {
 }
 
 /** Build the provider the way `apply` does, with the ticket 08 configuration. */
-function providerWith(options: ProviderOptions = {}): ForgeProvider {
+function providerWith(options: ProviderOptions = {}): CnbProvider {
   return createProvider({
     hosts: [HOST],
     tokenEnv: 'CNB_TOKEN',
@@ -157,7 +156,6 @@ describe('viewer declaration', () => {
 
 describe('listForViewer validation', () => {
   it('refuses a host it does not serve and a filter it does not offer, without a read', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi()
     const provider = providerWith({ watchRepos: [SLUG], api })
 
@@ -171,7 +169,6 @@ describe('listForViewer validation', () => {
   })
 
   it('throws, rather than silently exceeding maxItems, for a limit outside 1..maxItems', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi()
     const provider = providerWith({ watchRepos: [SLUG], maxViewerItems: 10, api })
 
@@ -193,7 +190,6 @@ describe('listForViewer mapping', () => {
   }
 
   it('reads the authored open list of the watched repository and maps every summary field', async () => {
-    resetViewerFailure()
     const api = authoredApi()
     const provider = providerWith({ watchRepos: [SLUG], api })
 
@@ -235,7 +231,6 @@ describe('listForViewer mapping', () => {
   })
 
   it('aggregates reviewDecision from the reviewers a list item carries', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi({
       routes: {
         user: userFixture,
@@ -254,7 +249,6 @@ describe('listForViewer mapping', () => {
 
 describe('listForViewer filters', () => {
   it('reads the involved list through CNB reviewers, never a review-requested list', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi({
       routes: {
         user: userFixture,
@@ -272,7 +266,6 @@ describe('listForViewer filters', () => {
   })
 
   it('answers another author\'s authored list empty instead of relabelling the viewer\'s list', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi({ routes: { user: userFixture } })
     const provider = providerWith({ watchRepos: [SLUG], api })
 
@@ -297,7 +290,6 @@ describe('listForViewer order', () => {
 
   for (const { order, orderBy, numbers } of cases) {
     it(`maps the ${order} order to CNB's ${orderBy} and returns items in it`, async () => {
-      resetViewerFailure()
       const api = new FakeCnbApi({
         routes: { user: userFixture, [`GET /${SLUG}/-/pulls`]: cnbPage(pulls) },
       })
@@ -324,7 +316,6 @@ describe('listForViewer state mapping', () => {
   }
 
   it('reads merged as CNB closed and keeps only the merged items', async () => {
-    resetViewerFailure()
     const api = closedApi()
     const provider = providerWith({ watchRepos: [SLUG], api })
 
@@ -347,7 +338,6 @@ describe('listForViewer state mapping', () => {
   })
 
   it('reads closed as CNB closed and leaves the merged items out', async () => {
-    resetViewerFailure()
     const api = closedApi()
     const provider = providerWith({ watchRepos: [SLUG], api })
 
@@ -377,7 +367,6 @@ describe('listForViewer fan-out', () => {
   }
 
   it('merges every watched repository in the query order, cuts to the limit, and sums the host totals', async () => {
-    resetViewerFailure()
     const api = fanOutApi({
       [SLUG]: {
         items: [
@@ -407,7 +396,6 @@ describe('listForViewer fan-out', () => {
   })
 
   it('dedupes the same (repository, number) read twice instead of listing it twice', async () => {
-    resetViewerFailure()
     const page = { items: [syntheticPull('1')], total: 1 }
     // Both watched repositories answer with a list that reports the same owning repository.
     const api = fanOutApi({ [SLUG]: page, [OTHER]: page })
@@ -419,7 +407,6 @@ describe('listForViewer fan-out', () => {
   })
 
   it('reads only the named repository when the query names one, even with several watched', async () => {
-    resetViewerFailure()
     const api = fanOutApi({
       [SLUG]: { items: [syntheticPull('1')], total: 1 },
       [OTHER]: { items: [syntheticPull('3', { slug: OTHER })], total: 1 },
@@ -438,7 +425,6 @@ describe('listForViewer failure isolation', () => {
   const OTHER = 'alray-lab/other'
 
   it('returns the reachable repositories when one fails, and logs plus records the failure', async () => {
-    resetViewerFailure()
     const logged: string[] = []
     const api = new FakeCnbApi({
       routes: { user: userFixture },
@@ -462,14 +448,13 @@ describe('listForViewer failure isolation', () => {
     expect(logged).toHaveLength(1)
     expect(logged[0]).toContain(OTHER)
     expect(logged[0]).toContain('boom from other')
-    expect(lastViewerFailure()).toMatchObject({
+    expect(provider.viewerReadFailure()).toMatchObject({
       host: HOST,
       failed: [{ repository: OTHER, filter: 'authored', failure: { code: 'unavailable', message: 'boom from other' } }],
     })
   })
 
   it('returns the failure itself when every repository fails, and records no partial diagnostic', async () => {
-    resetViewerFailure()
     const logged: string[] = []
     const api = new FakeCnbApi({
       routes: { user: userFixture },
@@ -481,12 +466,51 @@ describe('listForViewer failure isolation', () => {
 
     const result = await provider.listForViewer!(query(), signal())
     expect(result).toEqual({ code: 'rate-limited', message: 'slow down' })
-    expect(lastViewerFailure()).toBeUndefined()
+    expect(provider.viewerReadFailure()).toBeUndefined()
     expect(logged).toEqual([])
   })
 
+  it('keeps the diagnostic per provider build, so a replacement cannot inherit it', async () => {
+    const api = new FakeCnbApi({
+      routes: { user: userFixture },
+      handlers: {
+        listPulls: (_signal, slug: string) => {
+          if (slug === OTHER) throw new CnbApiError('unavailable', 'boom from other')
+          return cnbPage([syntheticPull('1')])
+        },
+      },
+    })
+    const replaced = providerWith({ watchRepos: [SLUG, OTHER], api })
+    await replaced.listForViewer!(query(), signal())
+    expect(replaced.viewerReadFailure()).toBeDefined()
+
+    // A volatile `watchRepos` replacement builds a new provider; it must not inherit the old diagnostic.
+    const replacement = providerWith({ watchRepos: [SLUG], api })
+    expect(replacement.viewerReadFailure()).toBeUndefined()
+  })
+
+  it('clears the diagnostic when a later read completes without a partial failure', async () => {
+    let failOther = true
+    const api = new FakeCnbApi({
+      routes: { user: userFixture },
+      handlers: {
+        listPulls: (_signal, slug: string) => {
+          if (slug === OTHER && failOther) throw new CnbApiError('unavailable', 'boom from other')
+          return cnbPage([syntheticPull('1')])
+        },
+      },
+    })
+    const provider = providerWith({ watchRepos: [SLUG, OTHER], api })
+
+    await provider.listForViewer!(query(), signal())
+    expect(provider.viewerReadFailure()).toBeDefined()
+
+    failOther = false
+    await provider.listForViewer!(query(), signal())
+    expect(provider.viewerReadFailure()).toBeUndefined()
+  })
+
   it('returns the credential failure when the viewer login cannot be read', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi({
       handlers: { user: () => { throw new CnbApiError('unauthenticated', 'HTTP 401') } },
     })
@@ -500,7 +524,6 @@ describe('listForViewer failure isolation', () => {
   })
 
   it('rethrows an aborted read instead of reporting it as a repository failure', async () => {
-    resetViewerFailure()
     const controller = new AbortController()
     const api = new FakeCnbApi({
       routes: { user: userFixture },
@@ -514,7 +537,7 @@ describe('listForViewer failure isolation', () => {
     const provider = providerWith({ watchRepos: [SLUG], api })
 
     await expect(provider.listForViewer!(query(), controller.signal)).rejects.toThrow('cancelled by the caller')
-    expect(lastViewerFailure()).toBeUndefined()
+    expect(provider.viewerReadFailure()).toBeUndefined()
   })
 })
 
@@ -541,7 +564,6 @@ describe('countForViewer', () => {
   }
 
   it('sums the open authored and involved totals over every watched repository', async () => {
-    resetViewerFailure()
     const api = countApi({
       [SLUG]: { authored: 2, involved: 0 },
       [OTHER]: { authored: 1, involved: 3 },
@@ -559,7 +581,6 @@ describe('countForViewer', () => {
   })
 
   it('counts the reachable repositories when one fails, and records the failure', async () => {
-    resetViewerFailure()
     const logged: string[] = []
     const api = countApi(
       { [SLUG]: { authored: 2, involved: 1 }, [OTHER]: { authored: 9, involved: 9 } },
@@ -570,14 +591,13 @@ describe('countForViewer', () => {
     const counts = await provider.countForViewer!(HOST, signal())
     expect(counts).toEqual(new Map<ForgeViewerFilter, number>([['authored', 2], ['involved', 1]]))
     expect(logged).toHaveLength(2)
-    expect(lastViewerFailure()?.failed).toEqual([
+    expect(provider.viewerReadFailure()?.failed).toEqual([
       expect.objectContaining({ repository: OTHER, filter: 'authored', failure: expect.objectContaining({ code: 'unavailable' }) }),
       expect.objectContaining({ repository: OTHER, filter: 'involved', failure: expect.objectContaining({ code: 'unavailable' }) }),
     ])
   })
 
   it('returns the failure itself when every count query fails', async () => {
-    resetViewerFailure()
     const api = countApi({}, { [SLUG]: 'no access', [OTHER]: 'no access' })
     const provider = providerWith({ watchRepos: [SLUG, OTHER], api })
 
@@ -585,11 +605,10 @@ describe('countForViewer', () => {
       code: 'unavailable',
       message: 'no access',
     })
-    expect(lastViewerFailure()).toBeUndefined()
+    expect(provider.viewerReadFailure()).toBeUndefined()
   })
 
   it('refuses a host it does not serve without a read', async () => {
-    resetViewerFailure()
     const api = new FakeCnbApi()
     const provider = providerWith({ watchRepos: [SLUG], api })
 

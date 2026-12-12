@@ -17,7 +17,9 @@ import {
   type ReadinessView,
   type RepoConnectivity,
   type StatusValue,
+  type ViewerPartialView,
 } from './protocol.js'
+import type { ViewerReadFailure } from './viewer.js'
 
 /** Failure codes the browser half may surface; stable strings, not localized text. */
 export const FORBIDDEN = 'forge-cnb/forbidden'
@@ -56,6 +58,13 @@ export interface StatusHandlerOptions {
     readiness: ReadinessView,
     signal: AbortSignal,
   ) => Promise<readonly RepoConnectivity[]>
+  /**
+   * The registered provider's last partial viewer read, if it left one.
+   *
+   * The browser cannot read the provider, and the contract's `ForgeViewerList` has no repository-level
+   * failure, so this is how the page learns that a watched repository was unreachable.
+   */
+  readonly viewerFailure?: () => ViewerReadFailure | undefined
 }
 
 /** The decoded request: an omitted list means "the saved watch list". */
@@ -71,6 +80,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** Map the provider's per-build diagnostic onto the wire shape the page decodes. */
+function viewerPartialOf(failure: ViewerReadFailure): ViewerPartialView {
+  return {
+    host: failure.host,
+    at: new Date(failure.at).toISOString(),
+    failed: failure.failed.map((entry) => ({
+      repository: entry.repository,
+      filter: entry.filter,
+      code: entry.failure.code,
+      message: entry.failure.message,
+    })),
+  }
+}
+
 /**
  * Decode and bound one request payload.
  *
@@ -80,7 +103,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @param payload - raw RPC payload.
  * @returns the decoded request, or undefined when it is not one.
  */
-export function decodeStatusPayload(payload: unknown): DecodedPayload | undefined {
+function decodeStatusPayload(payload: unknown): DecodedPayload | undefined {
   if (payload === undefined || payload === null) return {}
   if (!isRecord(payload)) return undefined
   const repos = payload.repos
@@ -131,7 +154,13 @@ export function createStatusHandler(
       signal.throwIfAborted()
       const repos = await options.probeRepos(decoded.repos ?? options.watchRepos(), readiness, signal)
       signal.throwIfAborted()
-      const value: StatusValue = { host: options.host(), readiness, repos }
+      const partial = options.viewerFailure?.()
+      const value: StatusValue = {
+        host: options.host(),
+        readiness,
+        repos,
+        partial: partial === undefined ? null : viewerPartialOf(partial),
+      }
       return { ok: true, value }
     } catch (error) {
       if (signal.aborted) throw error

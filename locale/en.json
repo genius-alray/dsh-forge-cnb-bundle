@@ -53,6 +53,7 @@
     "disconnected": "Not connected to the host yet.",
     "reposTitle": "Repositories",
     "reposEmpty": "Save at least one repository to see its status.",
+    "viewerPartial": "Some watched repositories could not be read: {repos}. The merge request list may be incomplete.",
     "repo.ready": "Reachable",
     "repo.unauthenticated": "Not signed in",
     "repo.unavailable": "Unreachable",

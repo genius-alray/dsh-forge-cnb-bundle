@@ -2,7 +2,7 @@
  * The CNB write actions: merge, close/reopen, and review requests.
  *
  * These are the only provider members that change anything on the host, so each one is written around what CNB
- * actually guarantees (all verified live; see `.scratch/cnb-forge-provider/research/01-cnb-api.md`):
+ * actually guarantees (all verified live against cnb.cool; SPEC.md records the field decisions):
  *
  * - `PUT /pulls/{n}/merge` has **no expected-sha parameter** — not in the body, not in the query. The head the
  *   user confirmed is therefore checked by reading the merge request immediately before the write. That window
@@ -16,8 +16,8 @@
  * - There is no retry anywhere in this module. A merge is not idempotent, and a second `POST /reviewers` after
  *   an unknown answer could ask a reviewer twice; an unreadable answer is reported as `unknown` and the caller
  *   checks the host before trying again.
- * - `ForgeActionFailure` has no `unsupported` code (research §8.4). A capability CNB lacks is `failed` with the
- *   reason in the message; only the whole member can be omitted, and these three are implemented.
+ * - `ForgeActionFailure` has no `unsupported` code. A capability CNB lacks is `failed` with the reason in the
+ *   message; only the whole member can be omitted, and these three are implemented.
  * - `changeState` accepts only `open` and `closed`; CNB's `is_wip` flag is read-only, so `ready`/`draft` fail
  *   without sending a request.
  * - CNB answers `201` for a reviewer request it silently ignores (unknown login, or the merge request's own
@@ -35,7 +35,9 @@ import type {
 import { CnbApiError, asActionFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { CnbMergeRequest, CnbPull } from './api/types.js'
+import { guardHead } from './actions.js'
 import { repositorySlug } from './identity.js'
+import { isActionFailure, isFailure, messageOf, rethrowIfAborted, resolveApi } from './support.js'
 
 /** What the action handler needs from the provider: the same token path readiness and snapshots use. */
 export interface ActionHandlerOptions {
@@ -45,7 +47,7 @@ export interface ActionHandlerOptions {
   readonly resolveToken: (host: string) => Promise<string | undefined>
 }
 
-/** The three actions ticket 07 wires into the provider. */
+/** The three write actions this module provides. */
 export interface ActionHandler {
   /** Merge the head the user confirmed, or refuse with `stale` before writing. */
   merge(
@@ -69,84 +71,9 @@ export interface ActionHandler {
   ): Promise<ForgeActionFailure | undefined>
 }
 
-/** A merge request read whose head still matches the confirmed commit. */
-export interface ConfirmedHead {
-  readonly ok: true
-  readonly pull: CnbPull
-}
-
-/** A merge request read that refused the action. */
-export interface RefusedHead {
-  readonly ok: false
-  readonly failure: ForgeActionFailure
-}
-
-/** The result of re-reading a merge request to confirm the commit the user saw. */
-export type HeadConfirmation = ConfirmedHead | RefusedHead
-
-/** Abort-shaped failures are the caller's cancellation, never an action failure the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the action was cancelled')
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return typeof error === 'string' ? error : String(error)
-}
-
-/** Separate a resolved transport from the failure token resolution reported instead. */
-function isFailure(value: CnbApi | ForgeActionFailure): value is ForgeActionFailure {
-  return typeof (value as ForgeActionFailure).code === 'string'
-}
-
 /** Whether CNB answered the request, whatever it answered. Only a server answer can be classified as a refusal. */
 function serverAnswered(error: unknown): boolean {
   return error instanceof CnbApiError && error.status !== undefined
-}
-
-/**
- * Re-read one merge request and confirm its head is still `headSha`.
- *
- * Tickets 05/06 need the same guard before commenting or submitting a review; this is that shared
- * implementation. CNB has no expected-sha write, so this read is the only check possible, and a push between
- * this read and the write still wins.
- *
- * @param api transport already built for the repository's host.
- * @param ref change request to read.
- * @param headSha commit the user confirmed.
- * @param signal caller cancellation, passed through to the read.
- * @param activity word for the message, e.g. `merging` or `commenting`; it only shapes the explanation.
- * @returns the fresh merge request, or the `stale`/transport failure that refuses the action.
- */
-export async function confirmHead(
-  api: CnbApi,
-  ref: ChangeRequestRef,
-  headSha: string,
-  signal: AbortSignal,
-  activity = 'writing',
-): Promise<HeadConfirmation> {
-  const slug = repositorySlug(ref.repository)
-  let pull: CnbPull
-  try {
-    pull = await api.pull(slug, ref.number, signal)
-  } catch (error) {
-    rethrowIfAborted(signal)
-    return { ok: false, failure: asActionFailure(error) }
-  }
-  rethrowIfAborted(signal)
-
-  const actual = pull.head.sha
-  if (actual.trim().toLowerCase() === headSha.trim().toLowerCase()) return { ok: true, pull }
-
-  return {
-    ok: false,
-    failure: {
-      code: 'stale',
-      message: `CNB merge request ${ref.number} head is now ${actual}, not the confirmed ${headSha}; `
-        + `refresh before ${activity}`,
-    },
-  }
 }
 
 /** CNB's observable state word, including the merged flag its `state` field does not carry. */
@@ -162,60 +89,39 @@ function cannot(action: string, why: string): ForgeActionFailure {
 
 /** Build the action handler the provider spreads into its three action members. */
 export function createActionHandler(options: ActionHandlerOptions): ActionHandler {
-  const { apiForToken, resolveToken } = options
-
   /** Resolve the transport for one ref, or the `unauthenticated` failure that replaces it. */
   async function apiFor(ref: ChangeRequestRef): Promise<CnbApi | ForgeActionFailure> {
-    const host = ref.repository.host.trim().toLowerCase()
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asActionFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
+    const api = await resolveApi(options, ref.repository.host.trim().toLowerCase())
+    if (isFailure(api)) {
+      // The action vocabulary has no `unavailable`/`not-found`; a token-resolution failure is `failed`.
       return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
+        code: api.code === 'unauthenticated' ? 'unauthenticated' : 'failed',
+        message: api.message,
       }
     }
-    return apiForToken(token)
-  }
-
-  /** Read the head, refusing `stale` before any write; the read's own failure is an action failure too. */
-  async function confirmed(
-    api: CnbApi,
-    ref: ChangeRequestRef,
-    headSha: string,
-    signal: AbortSignal,
-    activity: string,
-  ): Promise<ConfirmedHead | ForgeActionFailure> {
-    const result = await confirmHead(api, ref, headSha, signal, activity)
-    return result.ok ? result : result.failure
+    return api
   }
 
   return {
     async merge(ref, request, signal) {
-      const api = await apiFor(ref)
-      if (isFailure(api)) return api
-      const slug = repositorySlug(ref.repository)
-
-      // No expected-sha parameter exists on CNB's merge route; this read narrows the race to the window
-      // between this request and the PUT below, and only narrows it. See the module comment.
-      const fresh = await confirmed(api, ref, request.headSha, signal, 'merging')
-      if ('code' in fresh) return fresh
+      // No expected-sha parameter exists on CNB's merge route. The shared `guardHead` reads the merge request
+      // and refuses `stale`/missing heads before this write; it narrows the race to the window between that
+      // read and the PUT below, and only narrows it. See the module comment.
+      const guarded = await guardHead(ref, request.headSha, options, signal)
+      if (!guarded.ok) return guarded.failure
+      const { api, slug, number } = guarded.target
 
       const body: CnbMergeRequest = {
         // The contract's three merge methods are exactly the three CNB styles the repository settings can allow.
         merge_style: request.method,
         // Required by CNB. The merge request's own title is the only title we can state truthfully; a
         // `commit_message` is omitted because any body would be invented rather than read.
-        commit_title: fresh.pull.title,
+        commit_title: guarded.pull.title,
       }
 
       let result: { readonly merged: boolean; readonly message?: string; readonly sha?: string }
       try {
-        result = await api.mergePull(slug, ref.number, body, signal)
+        result = await api.mergePull(slug, number, body, signal)
       } catch (error) {
         rethrowIfAborted(signal)
         if (serverAnswered(error)) return asActionFailure(error)
@@ -247,7 +153,7 @@ export function createActionHandler(options: ActionHandlerOptions): ActionHandle
       }
 
       const api = await apiFor(ref)
-      if (isFailure(api)) return api
+      if (isActionFailure(api)) return api
       const slug = repositorySlug(ref.repository)
       const target = change === 'close' ? 'closed' : 'open'
 
@@ -311,7 +217,7 @@ export function createActionHandler(options: ActionHandlerOptions): ActionHandle
       }
 
       const api = await apiFor(ref)
-      if (isFailure(api)) return api
+      if (isActionFailure(api)) return api
       const slug = repositorySlug(ref.repository)
 
       try {

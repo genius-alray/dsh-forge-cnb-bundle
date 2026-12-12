@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import type { CnbUser } from '../src/api/types.ts'
-import { createProvider, viewerLoginOf } from '../src/provider.ts'
+import { createProvider } from '../src/provider.ts'
 import { FakeCnbApi, raiseForgeFailure } from './support/fake-cnb-api.ts'
 
 const FIXTURES = new URL('./fixtures/', import.meta.url)
@@ -40,7 +40,6 @@ describe('provider.readiness', () => {
     expect(readiness.message).toContain('cnb login')
     expect(readiness.message).toContain('CNB_TOKEN')
     expect(api.calls).toHaveLength(0)
-    expect(viewerLoginOf(provider)).toBeNull()
   })
 
   it('reports unauthenticated when the host rejects the token with 401, keeping the host text', async () => {
@@ -56,7 +55,6 @@ describe('provider.readiness', () => {
     expect(readiness.signIn).toEqual({ command: 'cnb login' })
     expect(readiness.message).toContain('bad credentials')
     expect(api.assertCalled('user'))
-    expect(viewerLoginOf(provider)).toBeNull()
   })
 
   it('reports unavailable, without a sign-in command, when the network or DNS fails', async () => {
@@ -84,14 +82,13 @@ describe('provider.readiness', () => {
     expect(readiness.message).toContain('timed out')
   })
 
-  it('reports ready and remembers the viewer login from the real /user shape', async () => {
+  it('reports ready from the real /user shape', async () => {
     const user = await fixture<CnbUser>('user.json')
     const api = new FakeCnbApi({ routes: { user } })
     const { provider } = providerWith({ token: 'token', api })
     const readiness = await provider.readiness('cnb.cool', signal())
 
     expect(readiness).toEqual({ state: 'ready', message: null, signIn: null })
-    expect(viewerLoginOf(provider)).toBe('alray')
     expect(api.assertCalled('GET /user'))
   })
 

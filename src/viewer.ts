@@ -16,9 +16,9 @@
  * - `involved` therefore means "reviewer" here: CNB has no assignee/commenter/mention filter, and this
  *   module never claims a broader list than the one it actually read.
  * - One failing repository never fails the whole read. The items of the reachable repositories are
- *   returned, the failure is logged, and {@link lastViewerFailure} keeps the bounded diagnostic that
- *   ticket 09's per-repository status can surface. When every repository fails, the failure itself is
- *   returned. Nothing is fabricated for a repository that failed.
+ *   returned, the failure is logged, and the reader keeps the bounded diagnostic its provider exposes to
+ *   the settings page's status channel. When every repository fails, the failure itself is returned.
+ *   Nothing is fabricated for a repository that failed.
  * - Cancellation is the caller's: an aborted read rethrows instead of reporting a repository failure.
  */
 
@@ -41,6 +41,7 @@ import { asForgeFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type { CnbPullSummary } from './api/types.js'
 import { branchName, changeRequestUrl, repositorySlug } from './identity.js'
+import { isFailure, messageOf, rethrowIfAborted, resolveApi, type TokenAndTransport } from './support.js'
 
 /** The lists this provider offers: `review-requested` cannot be read across repositories. */
 const VIEWER_FILTERS: ReadonlySet<ForgeViewerFilter> = new Set(['authored', 'involved'])
@@ -74,8 +75,8 @@ const HEAD_SCAN_ITEMS = HEAD_SCAN_PAGES * CNB_PAGE_SIZE
  * The failure one viewer read could not avoid: which repositories failed, and why.
  *
  * The contract has no per-repository field on `ForgeViewerList`, so a partial read cannot carry this
- * information itself. It is kept module-level, bounded to one record per provider module (the most recent
- * read) and to the repositories that actually failed, so ticket 09's per-repository status can surface it.
+ * information itself. It is kept per provider build, bounded to the most recent read and to the queries
+ * that actually failed, and the provider exposes it to the settings page's status channel.
  */
 export interface ViewerReadFailure {
   /** The host the read ran on. */
@@ -90,35 +91,14 @@ export interface ViewerReadFailure {
   readonly at: number
 }
 
-let lastFailure: ViewerReadFailure | undefined
-
-/**
- * The most recent partial failure of a viewer inventory read, or undefined when the last read either
- * succeeded or failed as a whole.
- *
- * @returns the bounded diagnostic ticket 09 may surface, never a fabricated success.
- */
-export function lastViewerFailure(): ViewerReadFailure | undefined {
-  return lastFailure
-}
-
-/** Drop the diagnostic; tests call this between cases so one case cannot observe another's failure. */
-export function resetViewerFailure(): void {
-  lastFailure = undefined
-}
-
 /** Inputs the viewer reader needs from the provider; `index.ts` supplies the token path readiness uses. */
-export interface ViewerReaderOptions {
+export interface ViewerReaderOptions extends TokenAndTransport {
   /** Lowercase hosts the provider serves. */
   readonly hosts: readonly string[]
   /** Watched repository slugs, in configured order. Empty declares no viewer capability at all. */
   readonly watchRepos: readonly string[]
   /** Most merge requests one list read returns, from configuration. */
   readonly maxViewerItems: number
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
   /** Where a partial read's failure is reported; `index.ts` passes the plugin logger. */
   readonly log: (message: string) => void
 }
@@ -131,21 +111,13 @@ export interface ViewerReader {
   readonly listForViewer: ((query: ForgeViewerQuery, signal: AbortSignal) => Promise<ForgeViewerList | ForgeFailure>) | undefined
   /** Count the open lists. Only present when {@link ViewerReader.capability} is. */
   readonly countForViewer: ((host: string, signal: AbortSignal) => Promise<ReadonlyMap<ForgeViewerFilter, number> | ForgeFailure>) | undefined
+  /** The most recent partial read's failure, if the last read left one; never shared between providers. */
+  readonly lastFailure: () => ViewerReadFailure | undefined
 }
 
 /** A message for an unsupported query: the registry rejects these before they reach a provider. */
 function unsupported(message: string): ForgeFailure {
   return { code: 'unsupported', message }
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** A repository slug split back into the contract's owner path and name. */
@@ -252,9 +224,12 @@ function sortItems(items: ChangeRequestSummary[], order: ForgeViewerOrder): void
 export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
   const watched = [...new Set(options.watchRepos.map((slug) => slug.trim()).filter((slug) => slug.length > 0))]
   if (watched.length === 0) {
-    return { capability: undefined, listForViewer: undefined, countForViewer: undefined }
+    return { capability: undefined, listForViewer: undefined, countForViewer: undefined, lastFailure: () => undefined }
   }
   const hosts = [...new Set(options.hosts.map((host) => host.trim().toLowerCase()).filter((host) => host.length > 0))]
+  // Per build, not module-global: replacing the provider with a new `watchRepos` must not inherit a stale
+  // diagnostic from the provider it replaced.
+  let lastFailure: ViewerReadFailure | undefined
   const capability: ForgeViewerCapability = {
     hosts,
     filters: new Set(VIEWER_FILTERS),
@@ -321,7 +296,7 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
    * Keep a partial read's failures observable.
    *
    * `ForgeViewerList` has no field for a repository-level failure, so a partial read cannot carry it in
-   * the result. The module keeps the most recent partial failure for ticket 09's per-repository status and
+   * the result. The reader keeps the most recent partial failure for the provider's status channel and
    * logs it here; it never reports a failed repository as an empty one.
    */
   function reportPartial(
@@ -337,11 +312,6 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
     }
   }
 
-  /** Separate a resolved transport and login from the failure that prevented them. */
-  function isFailure(value: { readonly api: CnbApi; readonly login: string } | ForgeFailure): value is ForgeFailure {
-    return typeof (value as ForgeFailure).code === 'string'
-  }
-
   /**
    * Resolve the token and the viewer login that every read of one host needs.
    *
@@ -352,14 +322,8 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
     host: string,
     signal: AbortSignal,
   ): Promise<{ readonly api: CnbApi; readonly login: string } | ForgeFailure> {
-    const token = await options.resolveToken(host)
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `forge-cnb: no token is configured for ${host}; cannot read the viewer lists`,
-      }
-    }
-    const api = options.apiForToken(token)
+    const api = await resolveApi(options, host)
+    if (isFailure(api)) return api
     let login: string
     try {
       login = (await api.user(signal)).username?.trim() ?? ''
@@ -405,6 +369,8 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
       return unsupported(`forge-cnb does not offer the ${JSON.stringify(query.filter)} viewer list`)
     }
     checkLimit(query.limit)
+    // The diagnostic describes the most recent read; a new one starts with no inherited failure.
+    lastFailure = undefined
 
     const host = query.host
     const opened = await session(host, signal)
@@ -456,6 +422,7 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
   async function countForViewer(host: string, signal: AbortSignal): Promise<ReadonlyMap<ForgeViewerFilter, number> | ForgeFailure> {
     const refusedHost = hostFailure(host)
     if (refusedHost !== undefined) return refusedHost
+    lastFailure = undefined
     const opened = await session(host, signal)
     if (isFailure(opened)) return opened
     const { api, login } = opened
@@ -498,7 +465,7 @@ export function createViewerReader(options: ViewerReaderOptions): ViewerReader {
     return counts
   }
 
-  return { capability, listForViewer, countForViewer }
+  return { capability, listForViewer, countForViewer, lastFailure: () => lastFailure }
 }
 
 /** Inputs `findByHead` needs; it exists whether or not any repository is watched. */
@@ -544,11 +511,11 @@ export function createHeadFinder(options: HeadFinderOptions): HeadFinder {
       throw new Error(`forge-cnb does not serve ${repository.host}; add it to the provider's hosts setting`)
     }
     const slug = repositorySlug(repository)
-    const token = await options.resolveToken(host)
-    if (token === undefined || token.trim().length === 0) {
-      throw new Error(`forge-cnb: no token is configured for ${host}; cannot look up ${slug}`)
+    const api = await resolveApi(options, host)
+    if (isFailure(api)) {
+      // `findByHead` has no failure result in the contract, so a missing token is thrown.
+      throw new Error(`forge-cnb: cannot look up ${slug}: ${api.message}`)
     }
-    const api = options.apiForToken(token)
 
     // A branch on the default branch is the repository itself, never one of its merge requests.
     const defaultBranch = await api.gitHead(slug, signal)

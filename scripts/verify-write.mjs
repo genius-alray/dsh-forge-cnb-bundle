@@ -28,18 +28,14 @@
  *   CNB_TOKEN_FILE       token file (default: ~/.cnb/token)
  */
 
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 
 import { createHttpCnbApi } from '../lib/api/http.js'
 import { createProvider } from '../lib/provider.js'
+import { DEFAULT_REPOSITORY, ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
 
-const REPOSITORY = { forge: 'cnb', host: 'cnb.cool', owner: 'alray-lab', name: 'dsh-lab' }
+const REPOSITORY = DEFAULT_REPOSITORY
 const SLUG = `${REPOSITORY.owner}/${REPOSITORY.name}`
 const NUMBER = Number(process.env.CNB_VERIFY_PR ?? '1')
-const ENDPOINT = process.env.CNB_API_ENDPOINT?.trim() || 'https://api.cnb.cool'
-const TOKEN_FILE = process.env.CNB_TOKEN_FILE?.trim() || join(homedir(), '.cnb', 'token')
 const LIVE = process.argv.includes('--live')
 const DRY_RUN = process.argv.includes('--dry-run')
 
@@ -49,25 +45,7 @@ const COMMENT_BODY = `verify:write ${STAMP} — conversation comment from the DS
 const REVIEW_BODY = ''
 const INLINE_BODY = `verify:write ${STAMP} — inline review comment from the DSH cnb provider`
 
-function fail(message) {
-  process.stderr.write(`verify:write: ${message}\n`)
-  process.exit(1)
-}
-
-/** Read the access token the way `cnb login` stores it; never print it. */
-async function readToken() {
-  let document
-  try {
-    document = JSON.parse(await readFile(TOKEN_FILE, 'utf8'))
-  } catch (error) {
-    fail(`cannot read ${TOKEN_FILE}: ${error.code ?? error.message}; run \`cnb login\` first`)
-  }
-  const token = document?.auths?.['cnb.cool']?.access_token
-  if (typeof token !== 'string' || token.trim().length === 0) {
-    fail(`${TOKEN_FILE} has no auths["cnb.cool"].access_token; run \`cnb login\` first`)
-  }
-  return token.trim()
-}
+const fail = createFail('verify:write')
 
 /** The full repository path of a changed file; `filename` is only a basename (and the old one for a rename). */
 function fullPathOf(file) {
@@ -135,7 +113,7 @@ function expectFound(items, predicate, what) {
 
 async function main() {
   if (LIVE && DRY_RUN) fail('--live and --dry-run contradict each other; pass one')
-  const token = await readToken()
+  const token = await readToken(fail)
   const api = createHttpCnbApi({ endpoint: ENDPOINT, token, fetchTimeoutMs: 20_000 })
   const provider = createProvider({
     hosts: ['cnb.cool'],

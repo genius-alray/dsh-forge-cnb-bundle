@@ -2,9 +2,9 @@
  * Pure logic for the CNB activation card, kept free of React so it can be unit-tested in Node.
  *
  * The Plugins page owns the activation trigger: it renders `plugins.bundle.activation` only after a user enables a
- * bundle from the list or presses **Enable now** (research §2.3). The card's own job is the second half of the rule —
- * never show for an install that is already configured, and retire itself as soon as the configuration becomes
- * complete — so the decision here is expressed as a small state machine over live answers, not as a first-run flag:
+ * bundle from the list or presses **Enable now**. The card's own job is the second half of the rule — never show for
+ * an install that is already configured, and retire itself as soon as the configuration becomes complete — so the
+ * decision here is expressed as a small state machine over live answers, not as a first-run flag:
  *
  *   - `wait` means an answer that could still change the verdict has not arrived; the card stays closed rather than
  *     flashing for a configured install;
@@ -40,7 +40,7 @@ export interface ConfigurationNavigation {
  * @param tokenConfigured - the credential badge's `configured` fact, or undefined while unknown.
  * @returns true only when a known fact proves the setup is incomplete.
  */
-export function needsSetup(
+function needsSetup(
   watchRepos: readonly string[] | undefined,
   tokenConfigured: boolean | undefined,
 ): boolean {
@@ -68,8 +68,8 @@ export function activationPlan(
  *
  * `onOpenDetails` is the owner's supported route and dismisses the card; `pluginNavigation.openBundle` is the public
  * cross-plugin route to the same bundle page and is called afterwards when the deployment composes it. Neither can
- * open the row page directly: the last hop is the row's **Configure** control, which ticket 09's `plugins.row.config`
- * registration gives that page (research §8.2).
+ * open the row page directly: the last hop is the row's **Configure** control, which this package's own
+ * `plugins.row.config` registration gives that page.
  *
  * @param request - the owner callback, optional navigation service, and the bundle to open.
  */

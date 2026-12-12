@@ -2,8 +2,8 @@
  * The CNB configuration body rendered by both registration surfaces.
  *
  * `settings.section` renders it in Settings and claims the plugin row page's Configure control; `plugins.row.config`
- * renders it as that row page's own body (research §2.1/§2.2). One component serves both: the only difference is the
- * `view` prop, and the summary face is a one-liner the row page uses when it has no description.
+ * renders it as that row page's own body. One component serves both: the only difference is the `view` prop, and the
+ * summary face is a one-liner the row page uses when it has no description.
  *
  * Everything reactive comes through the injected `useSettings` hook; the Host is only ever called through the
  * injected callbacks, so the component never touches `ctx`, files, or secrets. The token is written through
@@ -235,6 +235,7 @@ function CnbBody(props: CnbBodyProps): ReactNode {
 
   const readiness = probe.kind === 'ready' ? readinessPresentation(probe.status.readiness) : undefined
   const repos = probe.kind === 'ready' ? probe.status.repos : []
+  const partial = probe.kind === 'ready' ? probe.status.partial : null
   const host = probe.kind === 'ready' ? probe.status.host : undefined
   const command = readiness?.command ?? null
   const canSave = writable
@@ -312,6 +313,13 @@ function CnbBody(props: CnbBodyProps): ReactNode {
           </ul>
         ) : null}
         {probe.kind === 'checking' ? null : saved.length === 0 ? <p className="cnb-muted">{t('reposEmpty')}</p> : null}
+        {partial === null || partial.failed.length === 0 ? null : (
+          <p className="cnb-error" role="alert">
+            {t('viewerPartial', {
+              repos: [...new Set(partial.failed.map((entry) => entry.repository))].join(', '),
+            })}
+          </p>
+        )}
       </section>
 
       <section className="cnb-section">

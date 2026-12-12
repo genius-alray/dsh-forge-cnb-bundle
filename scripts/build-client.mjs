@@ -2,7 +2,7 @@
 /**
  * Build the browser half into the one registration shape the dsh shell's module table accepts.
  *
- * `tsc` cannot emit this artifact (research §1.4): the module loader wants a classic script that calls
+ * `tsc` cannot emit this artifact: the module loader wants a classic script that calls
  * `window.__ModuleLoader__.load({id, factory, meta})`, not ESM, and every relative import must be inlined because
  * `require('./x.js')` is reserved for package-local `client.<name>.js` chunks. So the build is:
  *

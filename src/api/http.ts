@@ -1,8 +1,8 @@
 /**
  * The REST implementation of {@link CnbApi}.
  *
- * One class, every port method. The ticket that introduces the port deliberately implements the whole
- * surface now, so later tickets add provider-level mapping and never edit this file again.
+ * One class, every port method: the transport is the one file that knows HTTP, and the provider modules only
+ * compose it.
  *
  * Transport rules, all verified against `https://api.cnb.cool`:
  *  - `Authorization: Bearer <token>` and `Accept: application/vnd.cnb.api+json`;
@@ -24,14 +24,12 @@ import { CnbApiError, httpFailure, isAbortLike } from './failure.js'
 import type { CnbApi, CnbRepoSlug } from './port.js'
 import type {
   CnbAccessLevel,
-  CnbBranch,
-  CnbBranchQuery,
   CnbCompare,
   CnbContent,
   CnbConversationComment,
+  CnbFileContent,
   CnbGitHead,
   CnbMember,
-  CnbMemberAccessLevel,
   CnbMemberQuery,
   CnbMergeRequest,
   CnbMergeResult,
@@ -374,16 +372,19 @@ export class HttpCnbApi implements CnbApi {
     )).data
   }
 
-  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`, base64-decoded. */
-  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<string> {
+  /** `GET /{repo}/-/git/contents/{path}?ref={commit}`, base64-decoded, keeping CNB's entry type. */
+  async contents(slug: CnbRepoSlug, path: string, ref: string, signal: AbortSignal): Promise<CnbFileContent> {
     const params = new URLSearchParams({ ref })
     const { data } = await this.request<CnbContent>(
       'GET',
       `${repoPath(slug)}/-/git/contents/${pathOperand(path)}?${params.toString()}`,
       { signal },
     )
-    if (data.encoding === 'base64') return Buffer.from(data.content ?? '', 'base64').toString('utf8')
-    return data.content ?? ''
+    const text = data.encoding === 'base64'
+      ? Buffer.from(data.content ?? '', 'base64').toString('utf8')
+      : data.content ?? ''
+    // `type` is CNB's word for the entry; the provider uses it to tell an empty blob from a directory.
+    return { type: (data.type ?? '').trim().toLowerCase(), text }
   }
 
   /** `GET /{repo}/-/pulls/{number}/comments`. */
@@ -492,21 +493,6 @@ export class HttpCnbApi implements CnbApi {
     )).data
   }
 
-  /** `PATCH /{repo}/-/pulls/{number}/reviews/{reviewId}`: edit the review's body. */
-  async editReviewBody(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewId: string,
-    body: string,
-    signal: AbortSignal,
-  ): Promise<CnbReview> {
-    return (await this.request<CnbReview>(
-      'PATCH',
-      `${repoPath(slug)}/-/pulls/${number}/reviews/${pathOperand(reviewId)}`,
-      { signal, body: { body }, mode: 'write' },
-    )).data
-  }
-
   /** `PUT /{repo}/-/pulls/{number}/merge`. */
   async mergePull(
     slug: CnbRepoSlug,
@@ -549,20 +535,6 @@ export class HttpCnbApi implements CnbApi {
     )).data
   }
 
-  /** `DELETE /{repo}/-/pulls/{number}/reviewers`. */
-  async removeReviewers(
-    slug: CnbRepoSlug,
-    number: number,
-    reviewers: readonly string[],
-    signal: AbortSignal,
-  ): Promise<CnbPull> {
-    return (await this.request<CnbPull>(
-      'DELETE',
-      `${repoPath(slug)}/-/pulls/${number}/reviewers`,
-      { signal, body: { reviewers }, mode: 'write' },
-    )).data
-  }
-
   /** `GET /{repo}/-/members`. */
   async listMembers(
     slug: CnbRepoSlug,
@@ -580,34 +552,11 @@ export class HttpCnbApi implements CnbApi {
     return (await this.request<CnbAccessLevel>('GET', `${repoPath(slug)}/-/members/access-level`, { signal })).data
   }
 
-  /** `GET /{repo}/-/members/{username}/access-level` (an array). */
-  async memberAccessLevel(
-    slug: CnbRepoSlug,
-    username: string,
-    signal: AbortSignal,
-  ): Promise<readonly CnbMemberAccessLevel[]> {
-    return (await this.request<readonly CnbMemberAccessLevel[]>(
-      'GET',
-      `${repoPath(slug)}/-/members/${pathOperand(username)}/access-level`,
-      { signal },
-    )).data
-  }
-
   /** `GET /{repo}/-/git/head`. */
   async gitHead(slug: CnbRepoSlug, signal: AbortSignal): Promise<CnbGitHead> {
     return (await this.request<CnbGitHead>('GET', `${repoPath(slug)}/-/git/head`, { signal })).data
   }
 
-  /** `GET /{repo}/-/git/branches`. */
-  async branches(
-    slug: CnbRepoSlug,
-    query: CnbBranchQuery | undefined,
-    signal: AbortSignal,
-  ): Promise<CnbPage<CnbBranch>> {
-    const filters = new URLSearchParams()
-    if (query?.search !== undefined) filters.set('search', query.search)
-    return this.paged<CnbBranch>(`${repoPath(slug)}/-/git/branches`, filters, query, signal)
-  }
 }
 
 /**

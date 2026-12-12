@@ -213,35 +213,53 @@ export function evaluateObservation(values, { processExitCode, requireCnb }) {
   )
 }
 
+/** The two files per profile the harness promises not to change. Session/cache files are written by a live dsh. */
+export const PROFILE_MANIFESTS = Object.freeze(['package.json', 'cordis.patch.yml'])
+
 /**
- * Fingerprint a directory tree so the harness can prove it did not write there.
+ * Fingerprint the part of `~/.dsh/profiles` the harness promises to leave alone.
  *
- * Paths, file kinds, sizes, and modification times are recorded; symbolic links are recorded but not followed, so the
- * real profile tree is read exactly as it is. A missing directory is an empty tree, because a host that never ran dsh
- * has no `profiles/` and that must not turn into a harness failure.
+ * A running DSH Web GUI writes session and cache files inside a profile directory, and that is not a harness
+ * side effect. What the harness must never do is add or remove a profile, or change a profile's
+ * `package.json`/`cordis.patch.yml`. Only those facts are fingerprinted; a directory's own mtime is not
+ * recorded, because writing a session file changes it without changing any of the promises.
  *
- * @param {string} dir absolute directory
+ * A missing directory is an empty tree, because a host that never ran dsh has no `profiles/` and that must
+ * not turn into a harness failure.
+ *
+ * @param {string} dir absolute `profiles/` directory
  * @returns {Promise<{hash: string, entries: string[]}>}
  */
-export async function snapshotTree(dir) {
+export async function snapshotProfiles(dir) {
   const entries = []
-  const walk = async (relative) => {
-    let dirents
-    try {
-      dirents = await readdir(relative === '' ? dir : join(dir, relative), { withFileTypes: true })
-    } catch (error) {
-      if (error?.code === 'ENOENT') return
-      throw error
+  let dirents
+  try {
+    dirents = await readdir(dir, { withFileTypes: true })
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { hash: createHash('sha256').update('').digest('hex'), entries }
+    throw error
+  }
+  for (const dirent of dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    if (!dirent.isDirectory()) {
+      // A stray file directly under `profiles/` is still something the harness must not add or remove.
+      const stat = await lstat(join(dir, dirent.name))
+      entries.push(`${dirent.name}\tfile\t${Math.trunc(stat.mtimeMs)}\t${stat.size}`)
+      continue
     }
-    for (const dirent of dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-      const path = relative === '' ? dirent.name : `${relative}/${dirent.name}`
-      const stat = await lstat(join(dir, path))
-      const kind = dirent.isDirectory() ? 'dir' : dirent.isSymbolicLink() ? 'link' : 'file'
-      entries.push(`${path}\t${kind}\t${Math.trunc(stat.mtimeMs)}\t${stat.size}`)
-      if (dirent.isDirectory()) await walk(path)
+    // The profile's own existence is the promise; its directory mtime is not.
+    entries.push(`${dirent.name}\tdir`)
+    for (const name of PROFILE_MANIFESTS) {
+      const path = join(dir, dirent.name, name)
+      let stat
+      try {
+        stat = await lstat(path)
+      } catch (error) {
+        if (error?.code === 'ENOENT') continue
+        throw error
+      }
+      entries.push(`${dirent.name}/${name}\tfile\t${Math.trunc(stat.mtimeMs)}\t${stat.size}`)
     }
   }
-  await walk('')
   entries.sort()
   return { hash: createHash('sha256').update(entries.join('\n')).digest('hex'), entries }
 }

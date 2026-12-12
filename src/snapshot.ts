@@ -41,10 +41,12 @@ import {
   type ReviewVerdict,
 } from '@deepseek-ai/dsh-experimental-forge'
 
-import { asForgeFailure } from './api/failure.js'
+import { CnbApiError, asForgeFailure } from './api/failure.js'
 import type { CnbApi } from './api/port.js'
 import type {
   CnbAccessLevel,
+  CnbCommitStatus,
+  CnbPage,
   CnbPull,
   CnbPullCommitStatuses,
   CnbPullFile,
@@ -55,6 +57,14 @@ import type {
   CnbReviewer,
 } from './api/types.js'
 import { branchName, changeRequestUrl, repositorySlug } from './identity.js'
+import { countReviewThreads, walkReviewComments } from './review-threads.js'
+import {
+  isFailure,
+  nonEmpty,
+  rethrowIfAborted,
+  resolveApi,
+  type TokenAndTransport,
+} from './support.js'
 
 /** Repository access levels that may close, reopen, or request reviews. CNB spells maintainer `Master`. */
 const WRITE_ACCESS_LEVELS: ReadonlySet<string> = new Set(['owner', 'master', 'developer'])
@@ -66,16 +76,12 @@ const MAX_COUNTED_REVIEWS = 10
 const REVIEW_PAGE = { pageSize: 100, maxItems: MAX_COUNTED_REVIEWS + 1 } as const
 
 /** Inputs a reader needs from the provider; `index.ts` supplies the same token path readiness uses. */
-export interface SnapshotReaderOptions {
-  /** Build the transport for a resolved token. */
-  readonly apiForToken: (token: string) => CnbApi
-  /** Resolve the token for one host, exactly as `readiness` does. */
-  readonly resolveToken: (host: string) => Promise<string | undefined>
+export interface SnapshotReaderOptions extends TokenAndTransport {
   /** Most review comments one snapshot reads while counting threads. */
   readonly maxReviewThreads: number
 }
 
-/** The reads this ticket adds, all keyed by `changeRequestKey`. */
+/** The reads this module adds, all keyed by `changeRequestKey`. */
 export interface SnapshotReader {
   /** Read full snapshots for the batch's refs; one entry per requested key, success or failure. */
   fetch(
@@ -113,28 +119,6 @@ interface RepositoryContext {
 interface ThreadCount {
   readonly unresolved: number
   readonly truncated: boolean
-}
-
-/** Separate a resolved transport from the failure token resolution reported instead. */
-function isFailure(value: CnbApi | ForgeFailure): value is ForgeFailure {
-  return typeof (value as ForgeFailure).code === 'string'
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return typeof error === 'string' ? error : String(error)
-}
-
-/** Abort-shaped failures are the caller's cancellation, never a `ForgeFailure` the caller should see. */
-function rethrowIfAborted(signal: AbortSignal): void {
-  if (!signal.aborted) return
-  throw signal.reason instanceof Error ? signal.reason : new Error('forge-cnb: the read was cancelled')
-}
-
-/** An empty CNB string means "absent"; the contract wants null there, not `""`. */
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim()
-  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed
 }
 
 /** Group refs by repository while preserving the caller's order, so `results` stays readable. */
@@ -193,7 +177,7 @@ function stateOf(pull: CnbPullSummary): ChangeRequestState {
   return pull.state === 'closed' ? 'closed' : 'open'
 }
 
-/** The state changes CNB accepts from this state and this viewer. See the ticket's deviation note. */
+/** The state changes CNB accepts from this state and this viewer. See SPEC.md's field-mapping decisions. */
 function stateChangesOf(state: ChangeRequestState, canWrite: boolean): readonly ChangeRequestStateChange[] {
   if (!canWrite || state === 'merged') return []
   return [state === 'open' ? 'close' : 'reopen']
@@ -228,7 +212,7 @@ function reviewerEntries(pull: CnbPullSummary, author: string | null): readonly 
   return entries
 }
 
-/** Aggregate review outcome per the ticket: changes requested, else approved, else any pending request. */
+/** Aggregate review outcome per SPEC.md: changes requested, else approved, else any pending request. */
 function reviewDecisionOf(entries: readonly CnbReviewer[]): ReviewDecision {
   const states = entries.map((entry) => entry.review_state?.trim().toLowerCase() ?? '')
   if (states.includes('changes_requested')) return 'changes-requested'
@@ -287,9 +271,24 @@ function rollupOf(statuses: CnbPullCommitStatuses): ChecksRollup {
   }
 }
 
-/** The statuses object as contract checks; every CNB check is a commit status, so `rerun` is always null. */
-function checksOf(statuses: CnbPullCommitStatuses): readonly ChangeRequestCheck[] {
-  return statuses.statuses.map((status) => ({
+/**
+ * The array endpoint's rollup, computed from the statuses it reports.
+ *
+ * The array carries no aggregate `state`, so the rollup is the host's own precedence: a failure beats a
+ * pending check, which beats a success; no status at all is `none`.
+ */
+function rollupOfArray(statuses: readonly CnbCommitStatus[]): ChecksRollup {
+  if (statuses.length === 0) return 'none'
+  const states = statuses.map((status) => checkStateOf(status.state))
+  if (states.includes('failure')) return 'failure'
+  if (states.includes('pending')) return 'pending'
+  if (states.includes('success')) return 'success'
+  return 'none'
+}
+
+/** One CNB commit status as a contract check; every CNB check is a commit status, so `rerun` is always null. */
+function checkOf(status: CnbCommitStatus): ChangeRequestCheck {
+  return {
     name: status.context,
     state: checkStateOf(status.state),
     url: nonEmpty(status.target_url) ?? null,
@@ -297,7 +296,44 @@ function checksOf(statuses: CnbPullCommitStatuses): readonly ChangeRequestCheck[
     startedAt: null,
     completedAt: null,
     rerun: null,
-  }))
+  }
+}
+
+/** The two CNB status shapes as the contract's checks and rollup. */
+interface CheckRead {
+  readonly items: readonly ChangeRequestCheck[]
+  readonly rollup: ChecksRollup
+}
+
+/** Whether the object route's answer means "this route is not available here", so the array route can be read. */
+function objectRouteUnavailable(error: unknown): boolean {
+  return error instanceof CnbApiError && (error.status === 404 || error.status === 405)
+}
+
+/**
+ * Read the head commit's statuses, handling both CNB shapes.
+ *
+ * `/pulls/{n}/commit-statuses` reports one object with the host's own rollup; `/git/commit-statuses/{sha}`
+ * reports a bare array and carries no aggregate. The object route is read first, and only a host that does
+ * not serve it (404/405) falls back to the array route for the head commit: a rate limit or a timeout must
+ * not double the read.
+ */
+async function readChecks(
+  api: CnbApi,
+  slug: string,
+  number: number,
+  headSha: string,
+  signal: AbortSignal,
+): Promise<CheckRead> {
+  try {
+    const statuses = await api.pullCommitStatuses(slug, number, signal)
+    return { items: statuses.statuses.map(checkOf), rollup: rollupOf(statuses) }
+  } catch (error) {
+    rethrowIfAborted(signal)
+    if (!objectRouteUnavailable(error) || headSha.trim().length === 0) throw error
+  }
+  const statuses = await api.commitStatuses(slug, headSha, signal)
+  return { items: statuses.map(checkOf), rollup: rollupOfArray(statuses) }
 }
 
 /** `GET /settings/pull-request` as the merge methods CNB accepts, in the recorded order. */
@@ -316,17 +352,6 @@ function canWriteOf(level: CnbAccessLevel | undefined): boolean {
   return name !== undefined && WRITE_ACCESS_LEVELS.has(name)
 }
 
-/**
- * A root review comment starts a thread; a reply names the comment it answers.
- *
- * Shared with `review.ts`, which groups roots and replies into the contract's threads: CNB's one root rule
- * must not be spelled twice and drift.
- */
-export function isThreadRoot(comment: CnbReviewComment): boolean {
-  const parent = comment.reply_to_comment_id?.trim()
-  return parent === undefined || parent.length === 0 || parent === '0'
-}
-
 /** The updated time the batch item carries; the single-PR object has no `updated_at` at all. */
 function updatedAtOf(batch: CnbPullSummary): string {
   return nonEmpty(batch.updated_at) ?? nonEmpty(batch.last_acted_at) ?? nonEmpty(batch.created_at) ?? ''
@@ -338,29 +363,62 @@ function closedAtOf(pull: CnbPull, batch: CnbPullSummary): string | null {
 }
 
 /**
+ * Sum the per-file line counts, refusing to invent a zero for a count CNB did not report.
+ *
+ * `additions`/`deletions` are not on the merge request object; the file list is the only source. A missing
+ * count is silently understated if it becomes zero, so the whole snapshot fails and names the files instead.
+ */
+function sumCounts(files: readonly CnbPullFile[]): { readonly additions: number; readonly deletions: number } | ForgeFailure {
+  let additions = 0
+  let deletions = 0
+  const missing: string[] = []
+  for (const file of files) {
+    const added = file.additions as number | undefined
+    const deleted = file.deletions as number | undefined
+    if (!Number.isSafeInteger(added) || (added as number) < 0 || !Number.isSafeInteger(deleted) || (deleted as number) < 0) {
+      const fields = [
+        Number.isSafeInteger(added) ? undefined : 'additions',
+        Number.isSafeInteger(deleted) ? undefined : 'deletions',
+      ].filter((field): field is string => field !== undefined)
+      missing.push(`${JSON.stringify(file.filename)} (${fields.join(', ')})`)
+      continue
+    }
+    additions += added as number
+    deletions += deleted as number
+  }
+  if (missing.length > 0) {
+    return {
+      code: 'unavailable',
+      message: `CNB reported no line counts for ${missing.join(', ')}; refusing to sum a partial file list`,
+    }
+  }
+  return { additions, deletions }
+}
+
+/**
  * Assemble one snapshot from the required reads.
  *
- * @param input the requested ref, the two CNB objects, the file list, the statuses object, the thread count,
+ * @param input the requested ref, the two CNB objects, the file list, the checks read, the thread count,
  * and the repository context.
- * @returns the contract snapshot.
+ * @returns the contract snapshot, or the failure of a read whose counts cannot be stated honestly.
  */
 function snapshotOf(input: {
   readonly ref: ChangeRequestRef
   readonly pull: CnbPull
   readonly batch: CnbPullSummary
   readonly files: readonly CnbPullFile[]
-  readonly statuses: CnbPullCommitStatuses
+  readonly checks: CheckRead
   readonly threads: ThreadCount
   readonly context: RepositoryContext
-}): ChangeRequestSnapshot {
-  const { ref, pull, batch, files, statuses, threads, context } = input
+}): ChangeRequestSnapshot | ForgeFailure {
+  const { ref, pull, batch, files, checks, threads, context } = input
+  const counts = sumCounts(files)
+  if ('code' in counts) return counts
   const state = stateOf(pull)
   const draft = pull.is_wip === true
   const mergeability = mergeabilityOf(pull.mergeable_state)
   const author = nonEmpty(pull.author?.username) ?? null
   const entries = reviewerEntries(pull, author)
-  const additions = files.reduce((total, file) => total + (Number.isFinite(file.additions) ? file.additions : 0), 0)
-  const deletions = files.reduce((total, file) => total + (Number.isFinite(file.deletions) ? file.deletions : 0), 0)
 
   return {
     ref,
@@ -374,8 +432,8 @@ function snapshotOf(input: {
     headSha: pull.head.sha,
     baseBranch: branchName(pull.base.ref),
     baseSha: pull.base.sha,
-    additions,
-    deletions,
+    additions: counts.additions,
+    deletions: counts.deletions,
     mergeability,
     mergeReady: state === 'open' && !draft && mergeability === 'mergeable' && !isBlocked(pull),
     mergeMethods: context.mergeMethods,
@@ -386,8 +444,8 @@ function snapshotOf(input: {
     reviewers: reviewersOf(entries),
     reviewersTruncated: false,
     canRequestReviews: context.canWrite,
-    checks: checksOf(statuses),
-    checksRollup: rollupOf(statuses),
+    checks: checks.items,
+    checksRollup: checks.rollup,
     checksTruncated: false,
     canRerunChecks: false,
     unresolvedThreads: threads.unresolved,
@@ -401,7 +459,7 @@ function snapshotOf(input: {
 }
 
 /**
- * Assemble one brief from the batch item and the statuses object.
+ * Assemble one brief from the batch item and the statuses read.
  *
  * The batch endpoint carries no `is_merged` and, in the recorded response, an empty `reviewers` list. The
  * brief is therefore best-effort: a merged request may look `closed`, and an unread review state looks
@@ -410,7 +468,7 @@ function snapshotOf(input: {
 function briefOf(
   ref: ChangeRequestRef,
   item: CnbPullSummary,
-  statuses: CnbPullCommitStatuses,
+  checks: CheckRead,
 ): ChangeRequestBrief {
   const author = nonEmpty(item.author?.username) ?? null
   return {
@@ -422,16 +480,16 @@ function briefOf(
     draft: item.is_wip === true,
     mergeability: mergeabilityOf(item.mergeable_state),
     reviewDecision: reviewDecisionOf(reviewerEntries(item, author)),
-    checksRollup: rollupOf(statuses),
+    checksRollup: checks.rollup,
   }
 }
 
 /**
  * Count the review threads of one merge request, exactly when the bound allows it.
  *
- * A thread is a root review comment (`reply_to_comment_id` empty or `"0"`); CNB has no resolve field, so
- * every counted thread is unresolved. The count is a lower bound whenever the review page or the comment
- * budget cuts the read short.
+ * The count uses the same grouping `review-threads.ts` renders as threads, so an orphan reply counts as the
+ * thread it becomes there. CNB has no resolve field, so every counted thread is unresolved. The count is a
+ * lower bound whenever the review page or the comment budget cuts the read short.
  *
  * @param api transport.
  * @param slug repository route slug.
@@ -445,65 +503,28 @@ async function countThreads(
   api: CnbApi,
   slug: string,
   number: number,
-  page: { readonly items: readonly CnbReview[]; readonly total: number | null; readonly truncated: boolean },
+  reviews: CnbPage<CnbReview>,
   maxComments: number,
   signal: AbortSignal,
 ): Promise<ThreadCount> {
-  let truncated = page.items.length > MAX_COUNTED_REVIEWS
-    || (page.total !== null && page.total > page.items.length)
-    || page.truncated
-  let remaining = Math.max(maxComments, 0)
-  let unresolved = 0
-
-  for (const review of page.items.slice(0, MAX_COUNTED_REVIEWS)) {
-    if (remaining <= 0) {
-      // Another review is unread: its threads cannot be in the count.
-      truncated = true
-      break
-    }
-    const comments = await api.reviewComments(
-      slug,
-      number,
-      review.id,
-      { pageSize: 100, maxItems: remaining + 1 },
-      signal,
-    )
-    for (const comment of comments.items.slice(0, remaining)) {
-      if (isThreadRoot(comment)) unresolved += 1
-    }
-    if (comments.items.length > remaining) {
-      truncated = true
-      remaining = 0
-    } else {
-      remaining -= comments.items.length
-    }
-    if (comments.total !== null && comments.total > comments.items.length) truncated = true
-    else if (comments.total === null && comments.truncated) truncated = true
+  const walk = await walkReviewComments({
+    api,
+    slug,
+    number,
+    reviews,
+    maxComments,
+    maxReviews: MAX_COUNTED_REVIEWS,
+    signal,
+  })
+  return {
+    unresolved: countReviewThreads(walk.comments.map((entry) => entry.comment)),
+    truncated: walk.truncated,
   }
-
-  return { unresolved, truncated }
 }
 
 /** Build the reader the provider wires into `fetch`, `fetchBriefs`, and `fetchChecks`. */
 export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotReader {
-  const { apiForToken, resolveToken, maxReviewThreads } = options
-
-  /** Build (or report) the transport for one host, resolving the token once per batch. */
-  async function apiFor(host: string): Promise<CnbApi | ForgeFailure> {
-    let token: string | undefined
-    try {
-      token = await resolveToken(host)
-    } catch (error) {
-      return asForgeFailure(error)
-    }
-    if (token === undefined || token.trim().length === 0) {
-      return {
-        code: 'unauthenticated',
-        message: `No CNB token is configured for ${host}; run \`cnb login\` or set the token environment variable`,
-      }
-    }
-    return apiForToken(token)
-  }
+  const { maxReviewThreads } = options
 
   /** The two repository-level reads, each degrading only the fields it feeds. */
   async function repositoryContext(api: CnbApi, slug: string, signal: AbortSignal): Promise<RepositoryContext> {
@@ -537,16 +558,17 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
     signal: AbortSignal,
   ): Promise<ChangeRequestSnapshot | ForgeFailure> {
     try {
-      const [pull, files, statuses, reviews] = await Promise.all([
+      const [pull, files, checks, reviews] = await Promise.all([
         api.pull(batch.slug, ref.number, signal),
         api.pullFiles(batch.slug, ref.number, signal),
-        api.pullCommitStatuses(batch.slug, ref.number, signal),
+        // The array route needs a commit; the batch item names the head the caller saw.
+        readChecks(api, batch.slug, ref.number, item.head.sha, signal),
         api.reviews(batch.slug, ref.number, REVIEW_PAGE, signal),
       ])
       rethrowIfAborted(signal)
       const threads = await countThreads(api, batch.slug, ref.number, reviews, maxReviewThreads, signal)
       rethrowIfAborted(signal)
-      return snapshotOf({ ref, pull, batch: item, files, statuses, threads, context })
+      return snapshotOf({ ref, pull, batch: item, files, checks, threads, context })
     } catch (error) {
       rethrowIfAborted(signal)
       return asForgeFailure(error)
@@ -620,8 +642,8 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
       const item = byNumber.get(ref.number)
       if (item === undefined) return [changeRequestKey(ref), notFound(ref)] as const
       try {
-        const statuses = await api.pullCommitStatuses(batch.slug, ref.number, signal)
-        return [changeRequestKey(ref), briefOf(ref, item, statuses)] as const
+        const checks = await readChecks(api, batch.slug, ref.number, item.head.sha, signal)
+        return [changeRequestKey(ref), briefOf(ref, item, checks)] as const
       } catch (error) {
         rethrowIfAborted(signal)
         return [changeRequestKey(ref), asForgeFailure(error)] as const
@@ -639,7 +661,7 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
     const results = new Map<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>()
     for (const batch of groupByRepository(refs)) {
       rethrowIfAborted(signal)
-      const api = await apiFor(batch.host)
+      const api = await resolveApi(options, batch.host)
       if (isFailure(api)) {
         for (const ref of batch.refs) results.set(changeRequestKey(ref), api)
         continue
@@ -656,7 +678,7 @@ export function createSnapshotReader(options: SnapshotReaderOptions): SnapshotRe
       const results = new Map<ChangeRequestKey, ChangeRequestBrief | ForgeFailure>()
       for (const batch of groupByRepository(refs)) {
         rethrowIfAborted(signal)
-        const api = await apiFor(batch.host)
+        const api = await resolveApi(options, batch.host)
         if (isFailure(api)) {
           for (const ref of batch.refs) results.set(changeRequestKey(ref), api)
           continue
