@@ -12,9 +12,9 @@
  *
  * - `diff` must describe exactly the requested head. CNB's compare is cheap but not free, so the head is
  *   confirmed with one `pull` read first; a moved head is `stale`, never a patch of another commit.
- * - `diff`'s `base` argument is the `baseSha` the registry recorded with `headSha` (research §8.8). Using it
- *   saves nothing on CNB because compare is always merge-base-to-head, but the registry hands it over, so it
- *   is used when present and the merge request's own `base.sha` is the fallback.
+ * - `diff`'s `base` argument is the `baseSha` the registry recorded with `headSha`. Using it saves nothing on
+ *   CNB because compare is always merge-base-to-head, but the registry hands it over, so it is used when
+ *   present and the merge request's own `base.sha` is the fallback.
  * - No partial patch: more than `maxFiles` changed files is `too-large`, because a truncated patch would
  *   apply cleanly and be wrong.
  */
@@ -129,8 +129,8 @@ function tooLarge(count: number, maxFiles: number): ForgeFailure {
  * CNB sends no `index` line and no `similarity index`, so the section is what Git needs to apply the change
  * rather than a byte-identical copy of Git's own output. A rename or copy without hunks is pure metadata and
  * carries headers only. An `add`, `delete`, or `modify` without hunks is CNB's only signal for a binary file
- * (research §5/§6.4: no `Binary files` marker, nothing else to tell it apart), so Git's marker line goes in
- * place of the body.
+ * (it sends no `Binary files` marker and nothing else to tell it apart), so Git's marker line goes in place of
+ * the body.
  */
 function filePatch(file: CnbCompareFile): string {
   const path = file.path
@@ -259,8 +259,8 @@ export function createDiffReader(options: DiffReaderOptions): DiffReader {
       const api = await resolveApi(options, host)
       if (isFailure(api)) return api
 
-      // CNB has no merge-base-only endpoint: `base_commit` merely echoes the argument (research §2 #15), so the
-      // only honest source is `merge_base_commit`.
+      // CNB has no merge-base-only endpoint: `base_commit` merely echoes the argument, so the only honest
+      // source is `merge_base_commit`.
       const compare = await readCompare(api, slug, base, head, signal)
       if ('code' in compare) return compare
       const mergeBase = nonEmpty(compare.merge_base_commit?.sha)

@@ -31,7 +31,7 @@ export const ROW_CONFIG_KEY = `${FORGE_CNB_PACKAGE}#${FORGE_CNB_ENTRY_ID}`
  */
 export const ACTIVATION_KEY = FORGE_CNB_PACKAGE
 
-/** The single logical RPC channel the browser half talks to (research §5.1). */
+/** The single logical RPC channel the browser half talks to. */
 export const RPC_CHANNEL = '/forge-cnb'
 
 /** The one endpoint on {@link RPC_CHANNEL}: probe readiness and per-repository connectivity. */

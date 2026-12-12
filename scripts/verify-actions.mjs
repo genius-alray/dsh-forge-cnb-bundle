@@ -74,8 +74,8 @@ async function readPull(api, signal) {
 
 /**
  * Poll the merge preview until CNB stops recomputing it after the reopen. Reopening drops
- * `mergeable_state` to `checking` for a few seconds (research §3.6); merging during that window is refused with
- * 409 "the pull can not merge yet". These are read retries only — the merge action itself is never retried.
+ * `mergeable_state` to `checking` for a few seconds; merging during that window is refused with 409 "the pull
+ * can not merge yet". These are read retries only — the merge action itself is never retried.
  */
 async function waitMergeable(api, signal) {
   const deadline = Date.now() + 30_000

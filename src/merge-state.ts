@@ -2,7 +2,7 @@
  * The CNB write actions: merge, close/reopen, and review requests.
  *
  * These are the only provider members that change anything on the host, so each one is written around what CNB
- * actually guarantees (all verified live; see `.scratch/cnb-forge-provider/research/01-cnb-api.md`):
+ * actually guarantees (all verified live against cnb.cool; SPEC.md records the field decisions):
  *
  * - `PUT /pulls/{n}/merge` has **no expected-sha parameter** — not in the body, not in the query. The head the
  *   user confirmed is therefore checked by reading the merge request immediately before the write. That window
@@ -16,8 +16,8 @@
  * - There is no retry anywhere in this module. A merge is not idempotent, and a second `POST /reviewers` after
  *   an unknown answer could ask a reviewer twice; an unreadable answer is reported as `unknown` and the caller
  *   checks the host before trying again.
- * - `ForgeActionFailure` has no `unsupported` code (research §8.4). A capability CNB lacks is `failed` with the
- *   reason in the message; only the whole member can be omitted, and these three are implemented.
+ * - `ForgeActionFailure` has no `unsupported` code. A capability CNB lacks is `failed` with the reason in the
+ *   message; only the whole member can be omitted, and these three are implemented.
  * - `changeState` accepts only `open` and `closed`; CNB's `is_wip` flag is read-only, so `ready`/`draft` fail
  *   without sending a request.
  * - CNB answers `201` for a reviewer request it silently ignores (unknown login, or the merge request's own

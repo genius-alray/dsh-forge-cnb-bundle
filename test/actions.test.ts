@@ -3,9 +3,9 @@
  *
  * Everything is asserted at the `ForgeProvider` seam against the fixture-driven `CnbApi` fake, the
  * project's only testable seam. Recordings under `test/fixtures/` are verbatim live CNB responses: `pull-2.json`
- * is the reserved ticket-07 request, and `write-*`/`error-*` are the write-path probes recorded on throwaway
- * requests #3/#4/#5 (see `.scratch/cnb-forge-provider/research/01-cnb-api.md` §8). The shape is what the mapping
- * depends on; the `number` field of a recorded response does not change the behaviour under test.
+ * is the reserved merge-and-state request, and `write-*`/`error-*` are the write-path probes recorded on
+ * throwaway requests #3/#4/#5. The shape is what the mapping depends on; the `number` field of a recorded
+ * response does not change the behaviour under test.
  */
 
 import { readFile } from 'node:fs/promises'

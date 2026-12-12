@@ -6,8 +6,8 @@
  * reads are declared, so an added field never tempts a mapper to depend on it before it is recorded in
  * a fixture.
  *
- * Verified against the live API on 2026-12-12; see
- * `.scratch/cnb-forge-provider/research/01-cnb-api.md` for the request/response record.
+ * Verified against the live API on 2026-12-12. The recorded request/response pairs are the committed
+ * fixtures under `test/fixtures/`, and SPEC.md records which field decisions depend on them.
  */
 
 /** Any error body CNB returns; the API always uses this shape. */

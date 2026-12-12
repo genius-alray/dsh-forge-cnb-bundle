@@ -47,7 +47,7 @@ export interface Config {
   /**
    * Deadline in milliseconds for one OpenAPI request. The forge registry adds its own 30 000 ms deadline
    * around each provider call, so this inner bound must stay strictly below it or the registry would cancel
-   * the call first and mask the real transport error (research §8.11).
+   * the call first and mask the real transport error.
    */
   fetchTimeoutMs?: number
   /** Most merge requests one batch read asks for; CNB silently omits the numbers it does not find. */

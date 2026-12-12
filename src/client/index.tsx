@@ -2,12 +2,12 @@
  * The CNB browser half: a Cordis client plugin that registers the configuration page on both surfaces DSH offers.
  *
  *   - `settings.section` (id `cnb`) puts the page in Settings and lets the Plugins row whose module is this package
- *     claim it, which is what produces the row's **Configure** control (research §2.2);
- *   - `plugins.row.config` keyed `@local/dsh-forge-cnb-bundle#forge-cnb` gives that row its own configuration body
- *     (research §2.1). Registering both is what the ticket asks for; it also suppresses the claimed duplicate on the
- *     row page while Settings keeps its own entry.
+ *     claim it, which is what produces the row's **Configure** control;
+ *   - `plugins.row.config` keyed `@local/dsh-forge-cnb-bundle#forge-cnb` gives that row its own configuration body.
+ *     Registering both is deliberate: it also suppresses the claimed duplicate on the row page while Settings keeps
+ *     its own entry.
  *   - `plugins.bundle.activation` keyed by the bundle's own package name renders the self-dismissing setup card after
- *     a user-requested enablement (research §2.3); it never shows once the watch list and token are both configured.
+ *     a user-requested enablement; it never shows once the watch list and token are both configured.
  *
  * The half is built by `scripts/build-client.mjs` into the `window.__ModuleLoader__.load({...})` registration the
  * shell's module table expects. It talks to its own Host half only through `/forge-cnb`, and writes the token only
@@ -44,7 +44,7 @@ export function apply(ctx: Context): void {
   const settings: ConfigForm<CnbConfig> = ctx.configForms.get<CnbConfig>(FORGE_CNB_ENTRY_ID)
   const connection = ctx.get('connection') as ConnectionHandle
   // Read softly through `ctx.get`: a deployment that composes no credential Remote still gets the page, with the
-  // token section explaining that credential storage is unavailable (research §10, risk 4).
+  // token section explaining that credential storage is unavailable.
   const credentials = ctx.get('remote.credentials') as CredentialsRemoteLike | undefined
   const tokenWritable = credentials !== undefined
   const readTokenPresence = async (ref: string) => (credentials === undefined ? undefined : describeToken(credentials, ref))

@@ -80,9 +80,9 @@ async function diffOf(compare: CnbCompare): Promise<string | ForgeFailure> {
 /**
  * A compare response with zero or one changed file.
  *
- * The shapes are copied from the recorded compares; CNB has no live recording of `modify`, `copy`, a binary
- * delete, or an empty file list (research §5 records add/delete/rename/binary only), so a scenario that needs
- * one builds it here rather than inventing a "recorded" fixture.
+ * The shapes are copied from the recorded compares; the live recordings cover add/delete/rename/binary only,
+ * so a scenario that needs `modify`, `copy`, a binary delete, or an empty file list builds it here rather than
+ * inventing a "recorded" fixture.
  */
 function compareWith(file?: Partial<CnbCompareFile> & { readonly path: string; readonly status: string }): CnbCompare {
   return {

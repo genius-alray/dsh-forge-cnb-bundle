@@ -2,8 +2,8 @@
  * The CNB configuration body rendered by both registration surfaces.
  *
  * `settings.section` renders it in Settings and claims the plugin row page's Configure control; `plugins.row.config`
- * renders it as that row page's own body (research §2.1/§2.2). One component serves both: the only difference is the
- * `view` prop, and the summary face is a one-liner the row page uses when it has no description.
+ * renders it as that row page's own body. One component serves both: the only difference is the `view` prop, and the
+ * summary face is a one-liner the row page uses when it has no description.
  *
  * Everything reactive comes through the injected `useSettings` hook; the Host is only ever called through the
  * injected callbacks, so the component never touches `ctx`, files, or secrets. The token is written through
