@@ -1,0 +1,46 @@
+[
+  {
+    "sha": "b7fe22b261993a2c02c0529f496f9895c86ec246",
+    "commit": {
+      "author": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:39+08:00"
+      },
+      "committer": {
+        "name": "alray",
+        "email": "scrubbed@example.invalid",
+        "date": "2026-12-12T13:01:39+08:00"
+      },
+      "message": "feat: add probe files\n",
+      "tree": {
+        "sha": "162ba2b1303ed85a73b2316a9c31d3aa27ff3cb4"
+      },
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "",
+        "signature": "",
+        "payload": "",
+        "verified_at": ""
+      }
+    },
+    "author": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "committer": {
+      "username": "alray",
+      "nickname": "Alray",
+      "email": "scrubbed@example.invalid",
+      "is_npc": false
+    },
+    "parents": [
+      {
+        "sha": "0da1ecd21f27cda93a53c725ae4133d1d2300745"
+      }
+    ]
+  }
+]

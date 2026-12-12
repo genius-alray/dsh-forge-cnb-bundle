@@ -131,6 +131,7 @@ export function apply(ctx: Context, config: Config): void {
       snapshotBatchSize: resolved.snapshotBatchSize,
       briefBatchSize: resolved.briefBatchSize,
       maxReviewThreads: resolved.maxReviewThreads,
+      maxFiles: resolved.maxFiles,
       credentials,
     }
     return createProvider(deps)

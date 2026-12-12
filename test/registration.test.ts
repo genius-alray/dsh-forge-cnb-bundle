@@ -85,15 +85,16 @@ describe('honest stubs', () => {
     expect(failure?.message).toContain('ticket 07')
   })
 
-  it('returns unavailable from diff and fileText, naming ticket 03', async () => {
+  it('declares the whole diff, file, and commit read set ticket 03 built', () => {
     const provider = providerOn()
-    const diff = await provider.diff(ref, 'a'.repeat(40), signal())
-    const text = await provider.fileText(ref, 'a'.repeat(40), 'README.md', signal())
 
-    expect(diff).toMatchObject({ code: 'unavailable' })
-    expect((diff as { message: string }).message).toContain('ticket 03')
-    expect(text).toMatchObject({ code: 'unavailable' })
-    expect((text as { message: string }).message).toContain('ticket 03')
+    expect(typeof provider.diff).toBe('function')
+    expect(typeof provider.fileText).toBe('function')
+    expect(typeof provider.fileUrl).toBe('function')
+    // The registry's contract gates the commit list and the comparison together: both or neither.
+    expect(typeof provider.commits).toBe('function')
+    expect(typeof provider.compare).toBe('function')
+    expect(typeof provider.mergeBase).toBe('function')
   })
 })
 
