@@ -47,4 +47,9 @@ submit-pending/discard-pending 同样在任何请求之前返回 `unsupported`�
 
 测试：`test/threads.test.ts` 21 条，覆盖回复读回、编辑读回、own/other 的 `viewerCanEdit`、
 六种 unsupported 零请求、pending reply 零请求、stale 零写、未知 id、预算截断、`unknown` 不重试、
-`failed` 原文保留、缺 token / 401 / 404 的映射。全套 253 条通过。
+`failed` 原文保留、缺 token / 401 / 404 的映射。合并 `feat/cnb-forge-provider` 后全套
+19 个测试文件 335 条通过。
+
+**合并。** 与 `feat/cnb-forge-provider` 的冲突仅在 `src/provider.ts` 的 import 行；按 union 同时保留
+`threads.js` 与 `viewer.js` 的接线。合后 `npm run typecheck`、`npm test`、`npm run build`、
+`npm run verify:home` 全部通过。
