@@ -32,7 +32,7 @@
 
 import { createHttpCnbApi } from '../lib/api/http.js'
 import { createProvider } from '../lib/provider.js'
-import { DEFAULT_REPOSITORY, ENDPOINT, createFail, readToken } from './lib/cnb-verify.mjs'
+import { DEFAULT_REPOSITORY, ENDPOINT, TOKEN_FILE, createFail, readToken } from './lib/cnb-verify.mjs'
 
 const REPOSITORY = DEFAULT_REPOSITORY
 const SLUG = `${REPOSITORY.owner}/${REPOSITORY.name}`
