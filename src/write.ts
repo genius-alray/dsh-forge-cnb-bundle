@@ -12,8 +12,10 @@
  *   `GET /reviews` never lists), so `kind:'comment'` publishes `event:"comment"` with one inline comment.
  * - CNB's review response carries no web URL, so a success URL is the merge request's page with the review id as a
  *   fragment. The page is real and navigable; the fragment is a locator, not an anchor CNB promises to scroll to.
- * - `addComment` reports 401/403 as `unauthenticated` (the action type has that code). `submitReview` reports them
- *   as `failed` because `ForgeReviewResult` has no `unauthenticated`; either way CNB's own text is preserved.
+ * - `addComment` reports 401 as `unauthenticated` (the action type has that code) and 403 as `failed`.
+ *   `submitReview` reports both as `failed` because `ForgeReviewResult` has no `unauthenticated`. A write 403
+ *   is a capability refusal (for example self-approval), not a rejected credential, so the server's own text
+ *   is preserved under `failed`.
  */
 
 import type {
@@ -145,7 +147,7 @@ export function createWriteReader(deps: WriteDeps): WriteReader {
         return undefined
       } catch (error) {
         rethrowIfAborted(signal)
-        // A refused comment must say so with CNB's own text; 401/403 is the action vocabulary's `unauthenticated`.
+        // A refused comment must say so with CNB's own text. Only 401 is `unauthenticated`; 403 is `failed`.
         return writeFailure(error, 'unauthenticated')
       }
     },

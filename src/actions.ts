@@ -152,9 +152,11 @@ export interface WriteFailure<C extends 'unauthenticated' | 'failed'> {
 /**
  * Classify one thrown write request.
  *
- * - 401/403: the credentials or the capability were rejected. `credentials` names the code to report, because
- *   `addComment` uses `ForgeActionFailure` (which has `unauthenticated`) while `submitReview` uses
- *   `ForgeReviewResult` (which does not).
+ * - 401: the credential was rejected. `credentials` names the code to report, because `addComment` uses
+ *   `ForgeActionFailure` (which has `unauthenticated`) while `submitReview` uses `ForgeReviewResult` (which
+ *   does not).
+ * - 403 on a write is a capability refusal, not a rejected credential: SPEC:100 requires the server's own
+ *   text preserved under `failed`, so 403 never becomes `unauthenticated` here.
  * - Any other 4xx (except 408): the host read the request and refused it, so nothing was written — `failed`.
  * - 5xx, 408/504, an unparsable 2xx body, or a transport failure with no status: the request may have reached the
  *   host — `unknown`. The caller must check the host before trying again. A flush is impossible to prove from here.
@@ -162,7 +164,7 @@ export interface WriteFailure<C extends 'unauthenticated' | 'failed'> {
  *   is not known.
  *
  * @param error thrown by a `CnbApi` write.
- * @param credentials code to report for a rejected credential/capability.
+ * @param credentials code to report for a rejected credential (401 only).
  * @returns the contract code and the message to preserve verbatim.
  */
 export function writeFailure<C extends 'unauthenticated' | 'failed'>(
@@ -172,7 +174,8 @@ export function writeFailure<C extends 'unauthenticated' | 'failed'>(
   const message = messageOf(error)
   if (!(error instanceof CnbApiError)) return { code: 'unknown', message }
   const status = error.status
-  if (status === 401 || status === 403) return { code: credentials, message }
+  if (status === 401) return { code: credentials, message }
+  if (status === 403) return { code: 'failed', message }
   if (status === 408) return { code: 'unknown', message }
   if (status !== undefined && status >= 400 && status < 500) return { code: 'failed', message }
   // 5xx, a 2xx whose body could not be read, or no status at all: the outcome is unconfirmed.
