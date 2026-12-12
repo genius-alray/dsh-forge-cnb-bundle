@@ -20,6 +20,7 @@ import type { CnbApi } from './api/port.js'
 import { createHttpCnbApi } from './api/http.js'
 import type { CredentialsServiceLike } from './credentials.js'
 import { resolveCnbToken } from './credentials.js'
+import { createDescriptionReader } from './description.js'
 import {
   branchName,
   changeRequestFromUrl,
@@ -131,6 +132,13 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     maxReviewThreads: deps.maxReviewThreads ?? 500,
   })
 
+  // Description, activity, and reviewer candidates share the same token and transport path as the snapshot
+  // reader, so a panel read after a successful probe resolves credentials the same way.
+  const descriptions = createDescriptionReader({
+    apiForToken: apiFor,
+    resolveToken: resolveTokenFor,
+  })
+
   const provider: ForgeProvider = {
     forge: 'cnb',
     hosts,
@@ -192,6 +200,13 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     fetchBriefs: snapshots.fetchBriefs,
 
     fetchChecks: snapshots.fetchChecks,
+
+    // ----- description, activity, and reviewer candidates (ticket 11) ----
+    readDescription: descriptions.readDescription,
+
+    readActivity: descriptions.readActivity,
+
+    reviewerCandidates: descriptions.reviewerCandidates,
 
     // ----- honest stubs until their tickets land -------------------------
 
@@ -262,7 +277,6 @@ export function createProvider(deps: ProviderDeps): ForgeProvider {
     //   ticket 06  writeReview
     //   ticket 07  merge, changeState (and keeps markReady unavailable)
     //   ticket 08  viewer, listForViewer, countForViewer, findByHead refinements
-    //   ticket 11  readDescription, readActivity, reviewerCandidates
     // ---------------------------------------------------------------------
   }
 
