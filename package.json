@@ -23,7 +23,7 @@
     "locale"
   ],
   "engines": {
-    "dsh": "^0.3.0-alpha.1"
+    "dsh": "^0.3.0-rc.3"
   },
   "scripts": {
     "build": "npm run build:host && npm run build:client",
@@ -46,11 +46,11 @@
     "verify:actions": "npm run build --silent && node scripts/verify-actions.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",
-    "@deepseek-ai/schemastery": "3.20.0-alpha.4"
+    "@deepseek-ai/dsh-experimental-forge": "0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "3.20.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.2.0-alpha.4"
+    "@deepseek-ai/cordis": "~4.2.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-settings": {
@@ -58,18 +58,18 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0-alpha.4",
-    "@deepseek-ai/dsh-api-remotes": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-connection": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-locale": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-store": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-experimental-forge": "0.3.0-alpha.1",
-    "@deepseek-ai/schemastery": "3.20.0-alpha.4",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-experimental-forge": "0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "3.20.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "rolldown": "1.4.0",

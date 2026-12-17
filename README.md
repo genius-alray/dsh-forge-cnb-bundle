@@ -7,7 +7,7 @@ CNB（cnb.cool）的 DeepSeek Harness forge provider。它把 cnb 的 REST OpenA
 
 ## 安装
 
-需要 DSH ≥ `0.3.0-alpha.1`（`engines.dsh: ^0.3.0-alpha.1`），并且本机能访问 github.com 与 npm registry：
+需要 DSH ≥ `0.3.0-rc.3`（`engines.dsh: ^0.3.0-rc.3`），并且本机能访问 github.com 与 npm registry：
 仓库里不带 `lib/`，包是在安装时现场构建的。
 
 ### 在插件页里粘贴 GitHub 地址（推荐，不用命令行）
