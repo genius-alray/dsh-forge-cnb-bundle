@@ -4,6 +4,14 @@
   "type": "module",
   "description": "CNB (cnb.cool) change request provider for DeepSeek Harness, read and written over the CNB OpenAPI",
   "icon": "./icon.svg",
+  "homepage": "https://github.com/genius-alray/dsh-forge-cnb-bundle#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/genius-alray/dsh-forge-cnb-bundle.git"
+  },
+  "bugs": {
+    "url": "https://github.com/genius-alray/dsh-forge-cnb-bundle/issues"
+  },
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",

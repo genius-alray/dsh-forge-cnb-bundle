@@ -9,26 +9,24 @@ CNB（cnb.cool）的 DeepSeek Harness forge provider。它把 cnb 的 REST OpenA
 
 需要 DSH ≥ `0.3.0-rc.3`（`engines.dsh: ^0.3.0-rc.3`）。
 
-仓库只保存源码，`lib/` 由发布流程在打包时构建。普通用户请安装 GitHub Releases 里的 `.tgz` 附件：
-它已经包含编译好的 Host 与浏览器半边，安装时不需要执行构建脚本，也就不需要 `allowBuilds` 授权。
+仓库只保存源码，`lib/` 在 `npm publish` 时构建并写入 npm 包。npm 安装的是已构建的包，不会在用户机器上
+执行构建脚本，因此也不需要 `allowBuilds` 授权。
 
-### 在插件页里粘贴发布包地址（推荐，不用命令行）
+### 在插件页里安装（推荐，不用命令行）
 
 1. 打开 **插件 → 添加插件**（对话框写明「支持 npm 包、Git 仓库和本地目录」）；
-2. 在「包名或地址」里填最新发布包的下载地址（可在仓库的 Releases 页复制 `.tgz` 附件的地址），例如
-   `https://github.com/genius-alray/dsh-forge-cnb-bundle/releases/download/v0.1.0/dsh-forge-cnb-bundle-0.1.0.tgz`，
-   点「安装」；
+2. 在「包名或地址」里填 `dsh-forge-cnb-bundle`，点「安装」；
 3. 装好回到插件页启用这一行。首次启用会弹激活卡，点它去配置页填 token 与关注仓库（见下文「配置」）。
 
 ### 命令行
 
-`dsh plugin` 把参数透传给 pnpm，发布包地址同样可装：
+`dsh plugin` 把参数透传给 pnpm，npm 包同样可装：
 
 ```sh
-dsh plugin --profile web add https://github.com/genius-alray/dsh-forge-cnb-bundle/releases/download/v0.1.0/dsh-forge-cnb-bundle-0.1.0.tgz
+dsh plugin --profile web add dsh-forge-cnb-bundle
 ```
 
-发布包没有版本列表可做原地更新：升级时先在插件页卸载，再安装新版本的发布包地址。
+升级时用插件页对该包的更新（npm 包有版本列表），或卸载后重新安装新版本。
 
 ### 从本地源码（开发）
 
@@ -42,14 +40,12 @@ npm install     # 会跑 prepare，产出 lib/
 
 不要用仓库地址（`github:genius-alray/dsh-forge-cnb-bundle`）给普通用户安装：Git 安装拿到的是源码，
 pnpm 会拒绝执行 `prepare`，直到用户把该包加入 profile 的 `allowBuilds`。这是 pnpm 的安全限制，本仓库
-不通过提交 `lib/` 绕过；需要免授权的安装方式时请使用 Release 附件。
+不通过提交 `lib/` 绕过；需要免授权的安装方式时请使用 npm 包。
 
 ### 发布新版本（维护者）
 
-1. 修改 `package.json` 的 `version` 并提交；
-2. 打标签并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`；
-3. `.github/workflows/release.yml` 会校验标签与 `package.json` 版本一致，运行 typecheck、测试与构建，
-   把 `npm pack` 生成的 `.tgz` 作为该 Release 的附件上传。
+1. 修改 `package.json` 的 `version`，跑 `npm run typecheck && npm test` 后提交；
+2. 执行 `npm publish`：`prepare` 会构建 `lib/`，npm 包包含构建产物，仓库里仍然不保存 `lib/`。
 
 ## 状态
 
